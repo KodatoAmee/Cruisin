@@ -4,6 +4,7 @@
   "private": true,
   "description": "Cruisin’ — previsão do tempo na rota para motociclistas",
   "scripts": {
+    "dev": "npx --yes serve web -l 5173",
     "build": "node scripts/build.mjs",
     "test": "npm run build && node qa/run.js dist",
     "serve": "npx --yes serve dist -l 4173"

@@ -9,6 +9,7 @@ Previsão do tempo no km e no minuto da sua rota, para quem anda de moto. Redesi
 ```
 npm install
 npx playwright install chromium
+npm run dev     # http://localhost:5173
 npm test        # build + 25 testes
 npm run serve   # http://localhost:4173
 ```

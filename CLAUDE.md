@@ -19,6 +19,7 @@ As previsões ainda são **simuladas** no front (não há API de clima real).
 ```
 npm install
 npx playwright install chromium
+npm run dev        # servidor local de web/ em http://localhost:5173
 npm run build      # web/ -> dist/
 npm test           # build + 25 testes de interface (esperado: 25/25)
 npm run serve      # serve dist/ em http://localhost:4173
