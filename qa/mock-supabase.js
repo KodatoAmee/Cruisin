@@ -1,0 +1,59 @@
+// Supabase simulado em memória para testes de interface. Imita a API usada pelo app.
+(function () {
+  const db = { profiles: [], preferences: [], routes: [], route_forecasts: [], sos_contacts: [], convoys: [], convoy_members: [], messages: [],
+    classic_routes: [{ slug: 'serra-do-rio-do-rastro', name: 'Serra do Rio do Rastro', sort_order: 1 }, { slug: 'rastro-da-serpente', name: 'Rastro da Serpente', sort_order: 2 }, { slug: 'estrada-da-graciosa', name: 'Estrada da Graciosa', sort_order: 3 }, { slug: 'rio-santos', name: 'Rio-Santos', sort_order: 4 }] };
+  window.__db = db;
+  let user = null, authCb = null, uid = 0;
+  const listeners = [];
+  const id = () => 'id-' + (++uid);
+  function q(table) {
+    let rows = null, op = 'select', payload = null, filters = [], single = false, order = null, lim = null;
+    const b = {
+      select() { return b; }, eq(c, v) { filters.push(r => r[c] === v); return b; }, gt(c, v) { filters.push(r => r[c] > v); return b; },
+      in(c, v) { filters.push(r => v.includes(r[c])); return b; }, order(c, o) { order = [c, o?.ascending !== false]; return b; }, limit(n) { lim = n; return b; },
+      single() { single = true; return b; }, insert(p) { op = 'insert'; payload = p; return b; }, update(p) { op = 'update'; payload = p; return b; },
+      then(res, rej) { return run().then(res, rej); }
+    };
+    async function run() {
+      const t = db[table];
+      if (op === 'insert') {
+        const list = (Array.isArray(payload) ? payload : [payload]).map(r => ({ id: id(), created_at: new Date().toISOString(), ...r }));
+        if (table === 'convoys') list.forEach(r => { r.invite_code = r.invite_code || 'ABC12345'; r.expires_at = new Date(Date.now() + 864e5).toISOString(); db.convoy_members.push({ convoy_id: r.id, user_id: r.owner_id }); });
+        t.push(...list);
+        if (table === 'messages') list.forEach(m => listeners.forEach(l => l({ new: m })));
+        return { data: single ? list[0] : list, error: null };
+      }
+      let out = t.filter(r => filters.every(f => f(r)));
+      if (op === 'update') { out.forEach(r => Object.assign(r, payload)); return { data: single ? out[0] : out, error: null }; }
+      if (order) out = [...out].sort((a, z) => (a[order[0]] > z[order[0]] ? 1 : -1) * (order[1] ? 1 : -1));
+      if (lim) out = out.slice(0, lim);
+      return { data: single ? out[0] || null : out, error: null };
+    }
+    return b;
+  }
+  const client = {
+    from: q,
+    rpc: async (fn, args) => {
+      if (fn !== 'join_convoy') return { data: null, error: { message: 'função desconhecida' } };
+      const c = db.convoys.find(c => c.invite_code === String(args.code).toUpperCase());
+      if (!c) return { data: null, error: { message: 'Código inválido ou comboio expirado' } };
+      db.convoy_members.push({ convoy_id: c.id, user_id: user.id }); return { data: c.id, error: null };
+    },
+    channel: () => ({ on(_e, _f, cb) { listeners.push(cb); return this; }, subscribe() { return this; } }),
+    removeChannel() { listeners.length = 0; },
+    auth: {
+      onAuthStateChange(cb) { authCb = cb; setTimeout(() => cb('INITIAL_SESSION', null)); return { data: { subscription: { unsubscribe() {} } } }; },
+      async signInWithPassword({ email, password }) {
+        if (password !== 'teste123') return { data: {}, error: { message: 'Invalid login credentials' } };
+        user = { id: 'u-1', email };
+        db.profiles.push({ id: user.id, display_name: 'Piloto Teste' }); db.preferences.push({ user_id: user.id, units: 'metric' });
+        setTimeout(() => authCb('SIGNED_IN', { user })); return { data: { session: { user } }, error: null };
+      },
+      async signUp({ email }) { if (email === 'existe@teste.local') return { data: {}, error: { message: 'User already registered' } }; return { data: { session: null, user: { email } }, error: null }; },
+      async signInWithOAuth() { return { data: {}, error: { message: 'Unsupported provider: provider is not enabled' } }; },
+      async resend({ email }) { window.__resent = email; return { data: {}, error: null }; },
+      async signOut() { user = null; setTimeout(() => authCb('SIGNED_OUT', null)); return { error: null }; }
+    }
+  };
+  window.supabase = { createClient: () => client };
+})();

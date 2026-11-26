@@ -1,0 +1,224 @@
+// Suíte de QA da interface do Cruisin’. Uso: node qa/run.js <pasta-do-site>
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const SITE = path.resolve(process.argv[2] || 'dist');
+const MOCK = fs.readFileSync(path.join(__dirname, 'mock-supabase.js'), 'utf8');
+const AXE = fs.readFileSync(path.join(__dirname, '..', 'node_modules/axe-core/axe.min.js'), 'utf8');
+const results = [];
+const shots = path.join(__dirname, 'shots'); fs.mkdirSync(shots, { recursive: true });
+
+async function page(b, vp = { width: 375, height: 812 }) {
+  const ctx = await b.newContext({ viewport: vp, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on('pageerror', e => p.errors.push(e.message));
+  p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text()); });
+  await p.route('**/supabase.min.js', r => r.fulfill({ body: MOCK, contentType: 'text/javascript' }));
+  await p.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+  await p.route('**/auth/v1/settings', r => r.fulfill({ body: JSON.stringify({ external: { google: false, email: true } }), contentType: 'application/json' }));
+  await p.goto('file://' + SITE + '/index.html');
+  await p.waitForTimeout(150);
+  return p;
+}
+async function test(id, name, fn, b) {
+  let p;
+  try { p = await page(b); await fn(p); if (p.errors.length) throw new Error('Erro no console: ' + p.errors[0]); results.push({ id, name, ok: true }); }
+  catch (e) { results.push({ id, name, ok: false, err: String(e.message || e).split('\n')[0] }); if (p) await p.screenshot({ path: path.join(shots, id + '.png') }).catch(() => {}); }
+  finally { if (p) await p.context().close(); }
+}
+const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
+const txt = (p, s) => p.textContent(s).then(t => (t || '').trim());
+const openRoute = async (p, k = 'rastro') => { await p.click(`#classics [data-route="${k}"]`); await p.waitForSelector('#rBody:not([hidden])', { timeout: 4000 }); };
+const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'piloto@teste.local'); await p.fill('#aPass', 'teste123'); await p.click('#authForm button[type=submit]'); await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'P'); };
+
+(async () => {
+  const b = await chromium.launch();
+
+  await test('T01', 'Home carrega marca, 4 rotas clássicas e 6 ferramentas', async p => {
+    expect((await txt(p, '.brand')).includes('Cruisin’'), 'marca ausente');
+    expect(await p.locator('#classics .row').count() === 4, 'rotas clássicas != 4');
+    expect(await p.locator('#tools .tool').count() === 6, 'ferramentas != 6');
+    expect((await txt(p, '#acctBtn')) === 'Entrar', 'botão Entrar ausente');
+  }, b);
+
+  for (const w of [320, 375, 430, 768, 1280]) {
+    await test('T02-' + w, `Sem rolagem lateral a ${w}px (home e resultado)`, async p => {
+      await p.setViewportSize({ width: w, height: 800 });
+      const over = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await over() <= 0, `home vaza ${await over()}px`);
+      await openRoute(p);
+      expect(await over() <= 0, `resultado vaza ${await over()}px`);
+    }, b);
+  }
+
+  await test('T03', 'Busca filtra sugestões e mostra estado vazio com o termo', async p => {
+    await p.click('#openSearch'); await p.fill('#fDest', 'Morre');
+    expect(await p.locator('#suggest .row').count() === 1, 'filtro "Morre" deveria achar 1');
+    await p.fill('#fDest', 'Xique-Xique');
+    expect((await txt(p, '#suggest .empty b')).includes('Xique-Xique'), 'estado vazio sem o termo');
+    await p.click('#suggest [data-try="Santos"]');
+    expect(await p.locator('#suggest .row').count() >= 1, 'chip de sugestão não preencheu');
+  }, b);
+
+  await test('T04', 'Abrir rota mostra carregando e depois o resultado completo', async p => {
+    await p.click('#classics [data-route="rastro"]');
+    expect(await p.isVisible('#rLoading'), 'estado carregando não apareceu');
+    await p.waitForSelector('#rBody:not([hidden])', { timeout: 4000 });
+    expect((await txt(p, '#rTitle')) === 'Lauro Müller → Urubici', 'título errado');
+    expect(await p.locator('#rStats > div').count() === 4, 'indicadores != 4');
+    expect(await p.locator('#rTl .pt').count() === 5, 'pontos da linha do tempo != 5');
+    expect(await p.locator('#bars button').count() === 14, 'barras do simulador != 14');
+  }, b);
+
+  await test('T05', 'Simulador recalcula ao tocar outro horário', async p => {
+    await openRoute(p);
+    const before = await txt(p, '#simSel');
+    await p.click('#bars button:nth-child(12)');
+    const after = await txt(p, '#simSel');
+    expect(before !== after, 'horário não mudou');
+    expect(await p.locator('#bars button.sel').count() === 1, 'seleção do simulador');
+  }, b);
+
+  await test('T06', 'Troca de unidades muda km para mi no resultado', async p => {
+    await openRoute(p);
+    expect((await txt(p, '#rMeta')).includes('64 km'), 'km ausente');
+    await p.click('#v-result [data-home]'); await p.click('#unitBtn'); await openRoute(p);
+    expect((await txt(p, '#rMeta')).includes('40 mi'), 'mi ausente após troca');
+    expect((await txt(p, '#rTl')).includes('mph'), 'vento sem mph');
+  }, b);
+
+  await test('T07', 'Horário: confiança muda e data além de 15 dias é recusada', async p => {
+    await openRoute(p);
+    await p.click('#v-result [data-home]'); await p.click('#whenChip');
+    await p.click('[data-w="4"]');
+    expect((await txt(p, '#whenLabel')) === 'Em 8 dias', 'rótulo não mudou');
+    await p.click('#whenChip');
+    const far = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+    await p.fill('#dPick', far); await p.click('#dOk');
+    expect((await txt(p, '#dHint')).includes('15 dias'), 'data distante não foi recusada');
+    const ok = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+    await p.fill('#dPick', ok); await p.click('#dOk');
+    expect(await p.isHidden('#sheet'), 'data válida não fechou a folha');
+  }, b);
+
+  await test('T08', 'Sem permissão de GPS mostra a folha com as duas saídas', async p => {
+    await p.click('#locChip');
+    await p.waitForSelector('#locRetry', { timeout: 8000 });
+    await p.click('#locType');
+    expect(await p.isVisible('#v-search'), 'não foi para a busca');
+    expect((await p.inputValue('#fOrigin')) === '', 'origem deveria ficar vazia');
+  }, b);
+
+  await test('T09', 'Folha abre com foco dentro e fecha com Esc', async p => {
+    await p.click('#sosBtn');
+    expect(await p.evaluate(() => document.querySelector('#sheet').contains(document.activeElement)), 'foco fora da folha');
+    await p.keyboard.press('Escape');
+    expect(await p.isHidden('#sheet'), 'Esc não fechou');
+  }, b);
+
+  await test('T10', 'Ações de conta pedem login quando a pessoa não entrou', async p => {
+    await openRoute(p); await p.click('#saveRoute');
+    expect((await txt(p, '#sheet h3')).includes('Entrar'), 'salvar roteiro não pediu login');
+    await p.keyboard.press('Escape'); await p.click('#v-result [data-home]');
+    await p.click('[data-tooli="2"]');
+    expect((await txt(p, '#sheet p')).includes('comboio'), 'comboio não pediu login');
+    await p.keyboard.press('Escape'); await p.click('#sosBtn');
+    expect(await p.isVisible('#sosLogin'), 'SOS sem botão de entrar');
+  }, b);
+
+  await test('T11', 'Login: campos vazios, e-mail inválido, senha errada leva a criar conta', async p => {
+    await p.click('#acctBtn'); await p.click('#authForm button[type=submit]');
+    expect((await txt(p, '#aMsg')).includes('Preencha'), 'sem aviso de campos vazios');
+    await p.fill('#aEmail', 'sem-arroba'); await p.fill('#aPass', 'qualquer1'); await p.click('#authForm button[type=submit]');
+    expect((await txt(p, '#aMsg')).includes('não parece válido'), 'e-mail inválido aceito');
+    await p.fill('#aEmail', 'x@teste.local'); await p.fill('#aPass', 'errada1'); await p.click('#authForm button[type=submit]');
+    await p.waitForSelector('#aToUp');
+    await p.click('#aToUp');
+    expect((await txt(p, '#sheet h3')).includes('Criar conta'), 'não foi para criar conta');
+    expect((await p.inputValue('#aEmail')) === 'x@teste.local', 'e-mail não veio preenchido');
+  }, b);
+
+  await test('T11b', 'Criar conta: senha curta, conta existente e confirmação com reenvio', async p => {
+    await p.click('#acctBtn'); await p.click('#tabUp');
+    expect(await p.isVisible('#aName'), 'aba Criar conta sem campo de nome');
+    await p.fill('#aEmail', 'novo@teste.local'); await p.fill('#aPass', '123'); await p.click('#authForm button[type=submit]');
+    expect((await txt(p, '#aMsg')).includes('6 caracteres'), 'senha curta aceita');
+    await p.fill('#aEmail', 'existe@teste.local'); await p.fill('#aPass', 'teste123'); await p.click('#authForm button[type=submit]');
+    await p.waitForSelector('#aToIn');
+    await p.fill('#aEmail', 'novo@teste.local'); await p.click('#authForm button[type=submit]');
+    await p.waitForSelector('#aResend'); await p.click('#aResend');
+    await p.waitForFunction(() => window.__resent === 'novo@teste.local');
+    expect((await txt(p, '#aMsg')).includes('de novo'), 'sem aviso de reenvio');
+  }, b);
+
+  await test('T11c', 'Mostrar senha e botão Google com aviso quando ainda não está ativo', async p => {
+    await p.click('#acctBtn'); await p.fill('#aPass', 'segredo1'); await p.click('#aEye');
+    expect((await p.getAttribute('#aPass', 'type')) === 'text', 'senha não ficou visível');
+    await p.click('#aGoogle');
+    await p.waitForFunction(() => document.querySelector('#aMsg').textContent.includes('Google ainda não está ativo'));
+  }, b);
+
+  await test('T12', 'Logado: salvar roteiro aparece em Meus roteiros', async p => {
+    await login(p); await openRoute(p); await p.click('#saveRoute');
+    await p.waitForFunction(() => document.querySelector('#saveRoute').textContent.includes('salvo'));
+    const db = await p.evaluate(() => ({ r: __db.routes.length, f: __db.route_forecasts.length, pts: __db.route_forecasts[0]?.points.length }));
+    expect(db.r === 1 && db.f === 1 && db.pts === 5, 'banco: ' + JSON.stringify(db));
+    await p.click('#v-result [data-home]');
+    expect(await p.locator('#myRoutes [data-saved]').count() === 1, 'Meus roteiros vazio');
+    await p.click('#myRoutes [data-saved]'); await p.waitForSelector('#rBody:not([hidden])', { timeout: 4000 });
+    expect((await txt(p, '#rTitle')) === 'Lauro Müller → Urubici', 'roteiro salvo abriu rota errada');
+  }, b);
+
+  await test('T13', 'Logado: unidades, casa/trabalho e contato de SOS ficam salvos', async p => {
+    await login(p);
+    await p.click('#unitBtn'); await p.waitForTimeout(100);
+    expect(await p.evaluate(() => __db.preferences[0].units) === 'imperial', 'unidade não salva');
+    await p.click('[data-tool="casa"] >> nth=0'); await p.fill('#hHome', 'Rua A, 1'); await p.fill('#hWork', 'Av. B, 2'); await p.click('#hwForm button');
+    await p.waitForFunction(() => document.querySelectorAll('[data-tool="casa"] .s')[0].textContent === 'Rua A, 1');
+    await p.click('#sosBtn'); await p.fill('#sName', 'Maria'); await p.fill('#sPhone', '41 99999-0000'); await p.click('#sosForm button');
+    await p.waitForFunction(() => document.querySelector('#sheet').textContent.includes('41 99999-0000'));
+  }, b);
+
+  await test('T14', 'Comboio: criar grupo, ver código, mandar mensagem e recusar código inválido', async p => {
+    await login(p);
+    await p.click('[data-tooli="2"]'); await p.fill('#cvName', 'Serra sábado'); await p.click('#cvNew button');
+    await p.waitForSelector('#chatForm');
+    expect((await txt(p, '#sheet p')).includes('ABC12345'), 'código de convite não aparece');
+    await p.fill('#chatIn', 'Saio às 6h'); await p.click('#chatForm button');
+    await p.waitForFunction(() => document.querySelector('#chatLog').textContent.includes('Saio às 6h'));
+    await p.keyboard.press('Escape'); await p.click('[data-tooli="2"]');
+    await p.fill('#cvCode', 'ZZZ'); await p.click('#cvJoin button');
+    await p.waitForFunction(() => document.querySelector('#cvMsg').textContent.includes('inválido'));
+  }, b);
+
+  await test('T15', 'Mensagem com HTML aparece como texto (sem injeção de código)', async p => {
+    await login(p);
+    await p.click('[data-tooli="2"]'); await p.fill('#cvName', '<b>Grupo</b>'); await p.click('#cvNew button');
+    await p.waitForSelector('#chatForm');
+    await p.fill('#chatIn', '<img src=x onerror="window.__xss=1">'); await p.click('#chatForm button');
+    await p.waitForTimeout(150);
+    expect(!(await p.evaluate(() => window.__xss)), 'código da mensagem foi executado');
+    expect(await p.locator('#chatLog img').count() === 0, 'tag de imagem foi renderizada');
+    expect((await txt(p, '#sheet h3')) === '<b>Grupo</b>', 'nome do grupo não escapado');
+  }, b);
+
+  await test('T16', 'Sair da conta volta ao estado sem login', async p => {
+    await login(p); await p.click('#acctBtn'); await p.click('#logout');
+    await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'Entrar');
+    expect(await p.locator('#myRoutes [data-saved]').count() === 0, 'roteiros continuam visíveis');
+  }, b);
+
+  for (const [id, label, prep] of [['T17a', 'home', async () => {}], ['T17b', 'resultado', async p => openRoute(p)], ['T17c', 'folha de login', async p => p.click('#acctBtn')]]) {
+    await test(id, `Acessibilidade (axe, sérias e críticas): ${label}`, async p => {
+      await prep(p);
+      await p.addScriptTag({ content: AXE });
+      const r = await p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`));
+      expect(!r.length, r.join(' | '));
+    }, b);
+  }
+
+  await b.close();
+  fs.writeFileSync(path.join(__dirname, 'results.json'), JSON.stringify(results, null, 1));
+  for (const r of results) console.log(`${r.ok ? 'PASSOU' : 'FALHOU'}  ${r.id}  ${r.name}${r.ok ? '' : '\n         → ' + r.err}`);
+  console.log(`\n${results.filter(r => r.ok).length}/${results.length} passaram`);
+})();

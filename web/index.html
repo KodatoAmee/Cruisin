@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0D10">
+<title>Cruisin’</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Inter:wght@400..700&display=swap">
+<style>
+/* Layout: uma coluna de app de celular, centralizada no desktop; folhas sobem de baixo. */
+:root{
+  color-scheme:dark;
+  --bg:#0B0D10;--surface:#14171C;--surface-2:#1C2027;--line:#262B33;
+  --text:#F2F3F5;--muted:#98A1AD;--faint:#858E9A;
+  --accent:#FF9F1C;--accent-ink:#1B1102;--accent-soft:rgba(255,159,28,.14);
+  --ok:#34D399;--warn:#FACC15;--high:#FB923C;--crit:#F04444;--sos:#DC2626;--info:#60A5FA;
+  --scrim:rgba(0,0,0,.6);
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:400 15px/1.45 var(--f-body);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+a{color:var(--accent)}
+.app{max-width:440px;margin:0 auto;min-height:100%;position:relative;padding-bottom:96px}
+@media (min-width:600px){.app{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+.pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.disp{font-family:var(--f-display);font-stretch:85%;letter-spacing:-.01em;text-wrap:balance;margin:0}
+.muted{color:var(--muted)}
+.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.label{font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:0;padding-block:22px 6px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font:500 13px var(--f-body);white-space:nowrap}
+.chip.on{background:var(--accent-soft);border-color:rgba(255,159,28,.45);color:var(--accent)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font:700 16px var(--f-body);width:100%;text-align:center}
+.btn.ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
+[hidden]{display:none!important}
+
+/* topo */
+.top{display:flex;align-items:center;justify-content:space-between;padding-block:14px}
+.brand{display:flex;align-items:center;gap:8px;font:800 18px var(--f-display);font-stretch:85%}
+.brand i{width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font:800 13px var(--f-display);font-style:normal}
+.unit{font:600 12px var(--f-body);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:7px 11px}
+.unit b{color:var(--text)}
+.hello{padding-block:6px 14px}
+.hello h1{font-size:clamp(28px,8vw,32px);font-weight:800;line-height:1.05}
+.hello p{margin:6px 0 0;font-size:14px;color:var(--muted)}
+.search{display:flex;align-items:center;gap:12px;height:60px;padding:0 16px;border-radius:18px;background:var(--surface-2);border:1px solid var(--line);font:600 19px var(--f-display);font-stretch:90%;color:var(--muted);width:100%}
+.search .ic{color:var(--accent);width:24px;height:24px}
+.chips{display:flex;gap:8px;padding-block:12px 4px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:14px}
+.duo .row+.row{border-left:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:14px;padding:12px 16px;width:100%}
+.row .bubble{width:40px;height:40px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;flex:none}
+.row .t{font:600 15px var(--f-body)}.row .s{font-size:13px;color:var(--muted)}
+.row .end{margin-left:auto;color:var(--faint)}
+.row:hover .bubble{background:var(--line)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tool{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tool .ic{color:var(--accent)}
+.tool b{font:600 14px var(--f-body)}.tool span{font-size:12px;color:var(--muted)}
+.tool:hover{border-color:#3a414c}
+.foot{padding-block:28px 8px;font-size:12px;color:var(--faint);display:flex;flex-wrap:wrap;gap:6px 14px}
+.foot a{color:var(--muted);text-decoration:none}
+.sos{position:fixed;z-index:20;bottom:calc(18px + env(safe-area-inset-bottom,0px));right:max(16px,calc((100vw - 440px)/2 + 16px));height:46px;padding:0 16px;border-radius:999px;background:var(--sos);color:#fff;font:700 14px var(--f-body);display:flex;align-items:center;gap:8px;box-shadow:0 6px 18px rgba(240,68,68,.35)}
+
+/* busca */
+.back{display:flex;align-items:center;gap:10px;padding-block:14px;font:600 15px var(--f-body)}
+.stops{display:grid;grid-template-columns:22px 1fr;column-gap:10px}
+.stops .rail{display:flex;flex-direction:column;align-items:center;padding-block:21px}
+.stops .rail i{width:10px;height:10px;border-radius:50%;border:2px solid var(--text)}
+.stops .rail b{flex:1;width:2px;background:repeating-linear-gradient(var(--faint) 0 3px,transparent 3px 7px);margin:4px 0}
+.stops .rail em{width:12px;height:12px;border-radius:3px;background:var(--accent)}
+.field{height:52px;width:100%;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);padding:0 14px;font:500 15px var(--f-body);color:var(--text)}
+.field::placeholder{color:var(--muted)}
+.fields{display:flex;flex-direction:column;gap:8px;min-width:0}
+.add{grid-column:2;padding-top:10px;font:600 14px var(--f-body);color:var(--accent)}
+
+/* resultado */
+.rh h2{font-size:26px;font-weight:800;line-height:1.1}
+.rh p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.mapcard{margin-top:16px;border-radius:16px;background:#11151b;border:1px solid var(--line);overflow:hidden}
+.mapcard svg{display:block;width:100%;height:auto}
+.verdict{margin-top:12px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.lvl{display:flex;align-items:center;gap:8px;font:700 14px var(--f-body)}
+.verdict p{font-size:14px;margin:6px 0 0;color:#D6DAE0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.stats div{padding:12px 6px;text-align:center;min-width:0}.stats div+div{border-left:1px solid var(--line)}
+.stats b{display:block;font:700 19px var(--f-display);font-stretch:90%;font-variant-numeric:tabular-nums}.stats span{font-size:11px;color:var(--muted)}
+.sim{margin-top:4px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.sim .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sim .hd b{white-space:nowrap;font:700 22px var(--f-display);font-stretch:90%;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin-top:12px}
+.bars button{height:28px;border-radius:5px}
+.bars button.sel{outline:2px solid var(--text);outline-offset:1px}
+.bars-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:6px;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.tl .pt{display:grid;grid-template-columns:50px 18px 1fr;column-gap:10px}
+.pt .tm{font:600 13px var(--f-body);padding-top:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pt .rail{position:relative;display:flex;justify-content:center}
+.pt .rail:before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--line)}
+.pt:first-child .rail:before{top:20px}.pt:last-child .rail:before{bottom:calc(100% - 20px)}
+.pt .rail .dot{position:relative;margin-top:18px;width:12px;height:12px;box-shadow:0 0 0 3px var(--bg)}
+.pt .body{padding-block:12px;border-bottom:1px solid var(--line);min-width:0}
+.pt:last-child .body{border-bottom:0}
+.pt .name{font:600 15px var(--f-body)}
+.pt .wx{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;margin-top:6px;font:600 12px var(--f-body);padding:3px 8px;border-radius:6px}
+.note{font-size:12px;color:var(--faint);padding-block:16px 0}
+
+/* estados */
+.sk{background:var(--surface-2);border-radius:10px}
+@media (prefers-reduced-motion:no-preference){.sk{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.5}}}
+.loading-line{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:6px}
+.empty{padding-block:28px;text-align:center}
+.empty b{display:block;font:800 20px var(--f-display);font-stretch:85%}
+.empty p{margin:6px 0 14px;color:var(--muted);font-size:14px}
+.empty .chips{justify-content:center;flex-wrap:wrap}
+.dateRow{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.dateRow input{flex:1;min-width:0}
+.hint{font-size:12px;color:var(--muted);margin:0 0 14px}
+/* folhas */
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:30}
+.sheet{position:fixed;z-index:31;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;background:var(--surface);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding-block:10px calc(20px + env(safe-area-inset-bottom,0px));max-height:85vh;overflow:auto}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sheet h3{font:800 22px var(--f-display);font-stretch:85%;margin:0 0 6px}
+.sheet p{margin:0 0 14px;color:var(--muted);font-size:14px}
+.opts{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-weight:600}
+.opt.on{border-color:var(--accent);color:var(--accent)}
+.opt small{font-weight:500;color:var(--muted);display:flex;align-items:center;gap:6px}
+.sosnum{display:flex;justify-content:space-between;align-items:center;padding:14px;border-radius:14px;background:var(--surface-2);margin-bottom:8px;font-variant-numeric:tabular-nums}
+.sosnum b{font:800 24px var(--f-display);user-select:all}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translate(-50%,24px);opacity:.6}}}
+</style>
+
+</head>
+<body>
+<div class="app" id="app">
+
+<!-- HOME -->
+<section id="v-home">
+  <div class="pad">
+    <div class="top">
+      <div class="brand"><i>C</i>Cruisin’</div>
+      <button class="unit" id="unitBtn" title="Trocar unidades"><b id="unitA">°C · km</b> <span id="unitB">· °F · mi</span></button>
+    </div>
+    <div class="hello">
+      <h1 class="disp">Previsão do tempo no km exato da sua estrada.</h1>
+      <p>Chuva, vento, pista e sensação térmica em cada trecho.</p>
+    </div>
+    <button class="search" id="openSearch"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Para onde você vai?</button>
+    <div class="chips">
+      <button class="chip on" id="whenChip"><svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="whenLabel">Saindo agora</span></button>
+      <button class="chip" id="locChip">Da minha localização</button>
+      <button class="chip" data-search>+ Parada</button>
+    </div>
+  </div>
+  <div class="duo">
+    <button class="row" data-tool="casa"><span class="bubble"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9H3z"/></svg></span><span><span class="t" style="display:block">Casa</span><span class="s">Definir</span></span></button>
+    <button class="row" data-tool="casa"><span class="bubble"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5h8v2"/></svg></span><span><span class="t" style="display:block">Trabalho</span><span class="s">Definir</span></span></button>
+  </div>
+  <h2 class="label pad">Rotas clássicas</h2>
+  <div id="classics"></div>
+  <h2 class="label pad">Na estrada</h2>
+  <div class="tools pad" id="tools"></div>
+  <nav class="foot pad" aria-label="Links">
+    <a href="https://rotaclima.app/como-funciona" target="_blank" rel="noopener">Como funciona</a>
+    <a href="https://rotaclima.app/precos" target="_blank" rel="noopener">Preços</a>
+    <a href="https://rotaclima.app/pedagios" target="_blank" rel="noopener">Pedágios da rota</a>
+    <a href="https://rotaclima.app/instalar" target="_blank" rel="noopener">Instalar no celular</a>
+    <span style="flex-basis:100%">Previsões de exemplo nesta versão · contas e roteiros salvos de verdade</span>
+  </nav>
+</section>
+
+<!-- BUSCA -->
+<section id="v-search" hidden>
+  <div class="pad">
+    <button class="back" data-home><svg class="ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Planejar viagem</button>
+    <div class="stops">
+      <div class="rail"><i></i><b></b><em></em></div>
+      <div class="fields">
+        <input class="field" id="fOrigin" value="Minha localização" aria-label="Origem">
+        <input class="field" id="fDest" placeholder="Para onde você vai?" aria-label="Destino" autocomplete="off">
+      </div>
+      <button class="add" id="addStop">+ Adicionar parada</button>
+    </div>
+    <div class="chips"><button class="chip on" data-when><svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="whenMirror">Saindo agora</span></button></div>
+  </div>
+  <button class="row" id="useLoc" style="margin-top:6px"><span class="bubble" style="color:var(--accent)"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></span><span class="t">Usar minha localização</span></button>
+  <h2 class="label pad">Sugestões</h2>
+  <div id="suggest"></div>
+</section>
+
+<!-- RESULTADO -->
+<section id="v-result" hidden>
+  <div class="pad">
+    <button class="back" data-home><svg class="ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Nova rota</button>
+    <div class="rh"><h2 class="disp" id="rTitle"></h2><p id="rMeta"></p></div>
+    <div id="rLoading" hidden>
+      <div class="loading-line"><span class="dot" style="background:var(--accent)"></span><span id="loadMsg">Consultando 3 modelos de previsão…</span></div>
+      <div class="sk" style="height:150px;margin-top:16px;border-radius:16px"></div>
+      <div class="sk" style="height:84px;margin-top:12px;border-radius:16px"></div>
+      <div class="sk" style="height:64px;margin-top:12px;border-radius:16px"></div>
+      <div style="display:grid;grid-template-columns:50px 1fr;gap:12px;margin-top:28px"><div class="sk" style="height:14px"></div><div class="sk" style="height:14px;width:70%"></div><div class="sk" style="height:14px"></div><div class="sk" style="height:14px;width:55%"></div><div class="sk" style="height:14px"></div><div class="sk" style="height:14px;width:62%"></div></div>
+    </div>
+    <div id="rBody">
+    <div class="mapcard" id="rMap"></div>
+    <div class="verdict"><div class="lvl" id="rLvl"></div><p id="rText"></p></div>
+    <div class="stats" id="rStats"></div>
+    <h2 class="label">Melhor horário de saída</h2>
+    <div class="sim">
+      <div class="hd"><span class="muted" style="font-size:13px">Toque num horário para recalcular</span><b id="simSel"></b></div>
+      <div class="bars" id="bars"></div>
+      <div class="bars-axis" id="barsAxis"></div>
+      <div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Pista seca</span><span><i class="dot" style="background:var(--warn)"></i>Instável</span><span><i class="dot" style="background:var(--high)"></i>Chuva ou neblina</span><span>★ melhor janela</span></div>
+    </div>
+    <h2 class="label">Ponto a ponto</h2>
+    <div class="tl" id="rTl"></div>
+    </div>
+    <p class="note">Previsão de exemplo nesta versão. Os roteiros que você salva ficam na sua conta.</p>
+  </div>
+</section>
+</div>
+
+<button class="sos" id="sosBtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.5 5.5 4 4M14.5 14.5l4 4M18.5 5.5l-4 4M9.5 14.5l-4 4"/></svg>SOS Estrada</button>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet pad" id="sheet" role="dialog" aria-modal="true" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const ICON={
+ route:'<path d="M4 20c4-2 2-6 6-8s6-2 6-8"/><circle cx="16" cy="4" r="1.5"/>',
+ chev:'<path d="m9 6 6 6-6 6"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
+ radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5"/>',
+ group:'<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5"/>',
+ gpx:'<path d="M4 18c4 0 4-12 8-12s4 12 8 12"/>',
+ rain:'<path d="M7 15a5 5 0 1 1 9-4 4 4 0 0 1 1 8H7a3 3 0 0 1 0-6"/><path d="M9 21l1-2M13 21l1-2"/>',
+ buoy:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.5 5.5 4 4M14.5 14.5l4 4M18.5 5.5l-4 4M9.5 14.5l-4 4"/>'
+};
+const svg=(k,cls='ic')=>`<svg class="${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+
+/* rotas de exemplo: km, minutos e pontos (nome, km, alt) */
+const ROUTES={
+ rastro:{t:'Lauro Müller → Urubici',sub:'Serra do Rio do Rastro',km:64,min:92,pts:[['Lauro Müller',0,220],['Pé da serra',22,600],['Mirante da serra',38,1420],['Bom Jardim da Serra',48,1240],['Urubici',64,915]],hot:2},
+ serpente:{t:'Capão Bonito → Curitiba',sub:'Rastro da Serpente',km:248,min:240,pts:[['Capão Bonito',0,700],['Guapiara',35,800],['Ribeira',110,90],['Cerro Azul',180,350],['Curitiba',248,930]],hot:2},
+ graciosa:{t:'Curitiba → Morretes',sub:'Estrada da Graciosa',km:72,min:110,pts:[['Curitiba',0,930],['Quatro Barras',26,900],['Graciosa · recantos',45,600],['Porto de Cima',62,60],['Morretes',72,10]],hot:2},
+ riosantos:{t:'Rio de Janeiro → Santos',sub:'Rio-Santos',km:490,min:480,pts:[['Rio de Janeiro',0,10],['Angra dos Reis',150,5],['Paraty',245,5],['Ubatuba',320,10],['São Sebastião',400,10],['Santos',490,5]],hot:3}
+};
+const CITY={'São Paulo → Rio de Janeiro':{km:430,pts:[['São Paulo',0,760],['São José dos Campos',95,600],['Resende',230,400],['Volta Redonda',275,390],['Rio de Janeiro',430,10]],hot:1},
+ 'São Paulo → Maresias':{km:175,pts:[['São Paulo',0,760],['Mogi das Cruzes',55,780],['Serra do Mar',130,700],['Maresias',175,5]],hot:2},
+ 'Belo Horizonte → São Paulo':{km:585,pts:[['Belo Horizonte',0,850],['Lavras',230,900],['Pouso Alegre',395,830],['Atibaia',530,800],['São Paulo',585,760]],hot:2}};
+for(const [k,v] of Object.entries(CITY)){ROUTES['c'+k.length]={t:k,sub:'',min:Math.round(v.km*1.05),...v};CITY[k].id='c'+k.length}
+
+let state={units:'metric',when:0,route:null,dep:0};
+const WHEN=[{l:'Saindo agora',h:0},{l:'Em 2 horas',h:2},{l:'Amanhã, 06:00',h:20},{l:'Sábado, 06:00',h:92},{l:'Em 8 dias',h:192}];
+const conf=h=>h<=48?['Alta confiança','var(--ok)','modelos em consenso e radar ativo']:h<=120?['Confiança média','var(--warn)','de 3 a 5 dias']:['Exploratória','var(--high)','mais de 5 dias'];
+
+const T=c=>state.units==='metric'?`${Math.round(c)}°`:`${Math.round(c*9/5+32)}°`;
+const D=k=>state.units==='metric'?`${Math.round(k)} km`:`${Math.round(k*0.621)} mi`;
+const V=k=>state.units==='metric'?`${Math.round(k)} km/h`:`${Math.round(k*0.621)} mph`;
+const hm=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0')};
+
+/* previsão de exemplo, determinística: risco sobe no ponto "hot" cedo e cai depois das 09h */
+function forecast(r,depMin){
+ return r.pts.map(([name,km,alt],i)=>{
+  const at=depMin+r.min*km/r.km, hour=at/60;
+  const morning=Math.max(0,1-Math.abs(hour-7)/3.2);
+  const hot=i===r.hot?1:(Math.abs(i-r.hot)===1?.45:.12);
+  const rain=Math.min(95,Math.round(8+80*hot*morning+ (alt>1000?8:0)));
+  const temp=24-alt/180-(hour<8?5:hour<10?2:0)+(hour>12?2:0);
+  const wind=Math.round(8+18*hot*(alt>1000?1:.6));
+  const feel=temp-wind/8;
+  const risk=Math.min(10,+(rain/12+wind/14+(feel<8?1.5:0)).toFixed(1));
+  return {name,km,at,rain,temp,wind,feel,risk};
+ });
+}
+const lvlOf=r=>r<=2.5?['Baixo','var(--ok)']:r<=5?['Moderado','var(--warn)']:r<=7.5?['Alto','var(--high)']:['Crítico','var(--crit)'];
+
+/* views */
+function show(v){for(const id of ['home','search','result'])$('#v-'+id).hidden=id!==v;window.scrollTo(0,0)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-home]'))show('home');if(e.target.closest('[data-search]'))openSearch();if(e.target.closest('[data-when]'))openWhen()});
+
+function renderClassics(){
+ $('#classics').innerHTML=['rastro','serpente','graciosa','riosantos'].map(id=>{const r=ROUTES[id];return `<button class="row" data-route="${id}"><span class="bubble">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${r.sub}</span><span class="s">${r.t.replace('Rio de Janeiro → Santos','Rio ⇄ Santos')}</span></span>${svg('chev','ic end')}</button>`}).join('');
+}
+const TOOLS=[
+ ['sun','Bate-e-Volta','Asfalto seco em ~120 km','bate','Verifica 8 direções num raio de ~120 km, das 08h às 18h, e marca cada destino como pista seca, instável ou evitar.','https://rotaclima.app/'],
+ ['radar','Copiloto de Bolso','Alertas por voz','copiloto','Olha 10 km à frente pelo GPS e avisa por voz sobre chuva, vento, neblina, radares e pedágios.','https://rotaclima.app/copiloto'],
+ ['group','Comboio','Grupo no mapa','comboio','Cada integrante aparece no mapa com posição atualizada a cada minuto. O link é compartilhado por WhatsApp.','https://rotaclima.app/comboio'],
+ ['gpx','Importar GPX','Sua trilha exata','gpx','Analisa a trilha exata do arquivo, com clima hora a hora, postos e alertas.','https://rotaclima.app/'],
+ ['rain','Chuva hoje','Previsão de hoje','chuva','Veja onde chove hoje perto de você.','https://rotaclima.app/'],
+ ['buoy','Suporte na Estrada','Ajuda na estrada','suporte','Ajuda para quando algo dá errado na viagem.','https://rotaclima.app/suporte']];
+function renderTools(){$('#tools').innerHTML=TOOLS.map((t,i)=>`<button class="tool" data-tooli="${i}">${svg(t[0])}<b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}
+
+/* folhas */
+function sheet(html){$('#sheet').innerHTML='<div class="grab"></div>'+html;const h=$('#sheet').querySelector('h3');if(h){h.id='sheetTitle';$('#sheet').setAttribute('aria-labelledby','sheetTitle')}$('#sheet').hidden=false;$('#scrim').hidden=false;const f=$('#sheet').querySelector('button,input');f&&f.focus()}
+function closeSheet(){$('#sheet').hidden=true;$('#scrim').hidden=true}
+$('#scrim').onclick=closeSheet;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+function openWhen(){
+ const iso=d=>d.toISOString().slice(0,10);const today=new Date(),lim=new Date(Date.now()+15*864e5),limL=lim.toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace(/\.$/,'');
+ sheet(`<h3>Quando você sai?</h3><p>A previsão vai até 15 dias à frente.</p><div class="opts">${WHEN.map((w,i)=>{const c=conf(w.h);return `<button class="opt ${i===state.when?'on':''}" data-w="${i}">${w.l}<small><i class="dot" style="background:${c[1]}"></i>${c[0]}</small></button>`}).join('')}</div>
+ <div class="dateRow"><input class="field" type="date" id="dPick" aria-label="Outra data" min="${iso(today)}"><button class="chip" id="dOk">Usar</button></div><p class="hint" id="dHint">Outra data, até ${limL}.</p>`);
+ $('#dOk').onclick=()=>{const v=$('#dPick').value;if(!v){$('#dHint').textContent='Escolha uma data.';return}const d=new Date(v+'T06:00');const h=(d-Date.now())/36e5;if(h>15*24||h<-24){$('#dHint').style.color='var(--high)';$('#dHint').textContent='A previsão só cobre os próximos 15 dias. Escolha uma data até '+limL+'.';return}
+  WHEN.push({l:d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'})+', 06:00',h:Math.max(0,Math.round(h))});state.when=WHEN.length-1;const l=WHEN[state.when].l;$('#whenLabel').textContent=l;document.querySelectorAll('.whenMirror').forEach(x=>x.textContent=l);closeSheet();if(state.route)renderResult()};
+ $('#sheet').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{state.when=+b.dataset.w;const l=WHEN[state.when].l;$('#whenLabel').textContent=l;document.querySelectorAll('.whenMirror').forEach(x=>x.textContent=l);closeSheet();if(state.route)renderResult()});
+}
+$('#whenChip').onclick=openWhen;
+
+$('#sosBtn').onclick=()=>sheet(`<h3 style="color:var(--crit)">SOS Estrada</h3><p>No app real, este botão mostra suas coordenadas, liga para a emergência e avisa seu contato salvo. Números úteis:</p>
+<div class="sosnum"><span>SAMU</span><b>192</b></div><div class="sosnum"><span>Bombeiros</span><b>193</b></div><div class="sosnum"><span>PRF</span><b>191</b></div>
+<a class="btn" href="https://rotaclima.app/" target="_blank" rel="noopener">Abrir o app atual</a>`);
+
+$('#tools').onclick=e=>{const b=e.target.closest('[data-tooli]');if(!b)return;const t=TOOLS[+b.dataset.tooli];sheet(`<h3>${t[1]}</h3><p>${t[4]}</p><a class="btn" href="${t[5]}" target="_blank" rel="noopener">Abrir o app atual</a>`)};
+document.querySelectorAll('[data-tool="casa"]').forEach(b=>b.onclick=()=>sheet(`<h3>Meu trajeto diário</h3><p>Cadastre casa e trabalho uma vez e veja a previsão do deslocamento com 1 toque.</p><div class="fields" style="margin-bottom:14px"><input class="field" id="hHome" placeholder="Endereço de casa"><input class="field" id="hWork" placeholder="Endereço do trabalho"></div><button class="btn" id="hSave">Salvar minha rotina</button>`)||($('#hSave').onclick=()=>{const h=$('#hHome').value.trim(),w=$('#hWork').value.trim();if(!h||!w){$('#hSave').textContent='Preencha os dois endereços';return}document.querySelectorAll('[data-tool="casa"] .s')[0].textContent=h;document.querySelectorAll('[data-tool="casa"] .s')[1].textContent=w;closeSheet()}));
+
+/* unidades */
+$('#unitBtn').onclick=()=>{state.units=state.units==='metric'?'imperial':'metric';const m=state.units==='metric';$('#unitA').textContent=m?'°C · km':'°F · mi';$('#unitB').textContent=m?'· °F · mi':'· °C · km';if(state.route)renderResult()};
+
+/* busca */
+function openSearch(){show('search');renderSuggest('');setTimeout(()=>$('#fDest').focus(),50)}
+$('#openSearch').onclick=openSearch;
+$('#addStop').onclick=()=>{const i=document.createElement('input');i.className='field';i.placeholder='Parada';i.setAttribute('aria-label','Parada');$('#fDest').before(i);i.focus()};
+function allSuggest(){return [...['rastro','serpente','graciosa','riosantos'].map(id=>({id,t:ROUTES[id].sub,s:ROUTES[id].t})),...Object.keys(CITY).map(k=>({id:CITY[k].id,t:k.split(' → ')[1],s:k}))]}
+function renderSuggest(raw){const q=raw.toLowerCase();const list=allSuggest().filter(x=>!q||(x.t+x.s).toLowerCase().includes(q));
+ $('#suggest').innerHTML=list.length?list.map(x=>`<button class="row" data-route="${x.id}"><span class="bubble">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${x.t}</span><span class="s">${x.s}</span></span>${svg('chev','ic end')}</button>`).join(''):`<div class="empty pad"><b>Nada encontrado para “${raw.replace(/[<>&"]/g,'')}”</b><p>Confira a grafia ou tente outra cidade. Neste protótipo há rotas de exemplo para:</p><div class="chips">${['Urubici','Morretes','Santos','Maresias'].map(c=>`<button class="chip" data-try="${c}">${c}</button>`).join('')}</div></div>`}
+$('#fDest').oninput=e=>renderSuggest(e.target.value);
+$('#suggest').addEventListener('click',e=>{const t=e.target.closest('[data-try]');if(!t)return;$('#fDest').value=t.dataset.try;renderSuggest(t.dataset.try)});
+function askLocation(onOk){
+ const denied=()=>{sheet(`<h3>Localização desligada</h3><p>Sem a sua localização, o Cruisin’ não sabe de onde você sai. Ative nas configurações do navegador ou digite a cidade de origem.</p><button class="btn" id="locRetry">Tentar de novo</button><div style="height:8px"></div><button class="btn ghost" id="locType">Digitar origem</button>`);
+  $('#locRetry').onclick=()=>{closeSheet();askLocation(onOk)};$('#locType').onclick=()=>{closeSheet();show('search');renderSuggest('');$('#fOrigin').value='';$('#fOrigin').placeholder='Cidade de origem';$('#fOrigin').focus()}};
+ if(!navigator.geolocation)return denied();
+ try{navigator.geolocation.getCurrentPosition(()=>{$('#fOrigin').value='Minha localização';onOk&&onOk()},denied,{timeout:6000})}catch(_){denied()}
+}
+$('#locChip').onclick=()=>askLocation(()=>{$('#locChip').classList.add('on')});
+$('#useLoc').onclick=()=>askLocation();
+
+let loadT;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-route]');if(!b)return;state.route=b.dataset.route;state.dep=null;renderResult();show('result');
+ $('#rLoading').hidden=false;$('#rBody').hidden=true;const msgs=['Consultando 3 modelos de previsão…','Cruzando radar e pontos da rota…','Calculando a melhor hora de sair…'];let i=0;$('#loadMsg').textContent=msgs[0];
+ clearInterval(loadT);loadT=setInterval(()=>{i++;if(i<msgs.length){$('#loadMsg').textContent=msgs[i]}else{clearInterval(loadT);$('#rLoading').hidden=true;$('#rBody').hidden=false}},650)});
+
+/* resultado */
+function baseDep(){const now=new Date();const m=now.getHours()*60+now.getMinutes()+WHEN[state.when].h*60;return state.when>=2?6*60:Math.round(m/30)*30}
+function renderResult(){
+ const r=ROUTES[state.route];const b=baseDep();if(state.dep==null)state.dep=b;
+ const f=forecast(r,state.dep);const worst=f.reduce((a,x)=>x.risk>a.risk?x:a,f[0]);const lv=lvlOf(worst.risk);
+ const slots=[...Array(14)].map((_,i)=>b-120+i*60);const sc=slots.map(m=>({m,risk:Math.max(...forecast(r,m).map(x=>x.risk))}));
+ const best=sc.reduce((a,x)=>x.risk<a.risk?x:a,sc[0]);
+ $('#rTitle').textContent=r.t;
+ const c=conf(WHEN[state.when].h);
+ $('#rMeta').innerHTML=`${WHEN[state.when].l.replace('Saindo agora','Hoje')} · saída ${hm(state.dep)} · ${D(r.km)} · ${Math.floor(r.min/60)}h${String(r.min%60).padStart(2,'0')} · <span style="color:${c[1]}">${c[0]}</span>`;
+ $('#rLvl').innerHTML=`<i class="dot" style="background:${lv[1]}"></i><span style="color:${lv[1]}">Risco ${lv[0].toLowerCase()} · ${worst.risk.toFixed(1).replace('.',',')}/10</span>`;
+ const better=best.m!==state.dep&&best.risk<worst.risk-1;
+ $('#rText').textContent=worst.risk>2.5?`${worst.rain>50?'Chuva e pista molhada':'Pista instável'} em ${worst.name} (${D(worst.km)}) por volta de ${hm(worst.at)}.`+(better?` Saindo às ${hm(best.m)} o risco cai para ${best.risk.toFixed(1).replace('.',',')}.`:''):`Pista seca na maior parte do caminho.`+(better?` Às ${hm(best.m)} fica ainda melhor.`:'');
+ const maxRain=Math.max(...f.map(x=>x.rain)),maxWind=Math.max(...f.map(x=>x.wind)),minFeel=Math.min(...f.map(x=>x.feel));
+ $('#rStats').innerHTML=`<div><b>${maxRain}%</b><span>chuva</span></div><div><b>${state.units==='metric'?maxWind:Math.round(maxWind*.621)}</b><span>${state.units==='metric'?'km/h':'mph'} vento</span></div><div><b>${T(minFeel)}</b><span>no guidão</span></div><div><b>${worst.risk>5?1:0}</b><span>ocorrências</span></div>`;
+ // mapa
+ const n=f.length,W=343,H=150,P=(i)=>[24+i*(W-48)/(n-1),H-28-(i*(H-56)/(n-1))+Math.sin(i*1.7)*16];
+ let segs='';for(let i=0;i<n-1;i++){const[a,bb]=[P(i),P(i+1)];const col=lvlOf(Math.max(f[i].risk,f[i+1].risk)*.85)[1];segs+=`<path d="M${a[0]} ${a[1]} C${a[0]+30} ${a[1]} ${bb[0]-30} ${bb[1]} ${bb[0]} ${bb[1]}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round"/>`}
+ const dots=f.map((x,i)=>{const[p,q]=P(i);return `<circle cx="${p}" cy="${q}" r="${i===0||i===n-1?7:5}" fill="${i===n-1?'var(--accent)':'var(--text)'}" stroke="#11151b" stroke-width="2"/>`}).join('');
+ $('#rMap').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rota com trechos coloridos por risco"><g stroke="#1b212a" stroke-width="1"><path d="M0 40H${W}M0 100H${W}M80 0V${H}M190 0V${H}M280 0V${H}"/></g>${segs}${dots}</svg>`;
+ // simulador
+ $('#bars').innerHTML=sc.map(x=>`<button aria-label="Sair às ${hm(x.m)}" data-m="${x.m}" class="${x.m===state.dep?'sel':''}" style="background:${lvlOf(x.risk)[1]};opacity:${x.m===state.dep?1:.75}">${x.m===best.m?'<span style="font-size:11px;color:var(--accent-ink);display:block;text-align:center">★</span>':''}</button>`).join('');
+ $('#barsAxis').innerHTML=`<span>${hm(slots[0])}</span><span>${hm(slots[7])}</span><span>${hm(slots[13])}</span>`;
+ $('#simSel').textContent='Saída '+hm(state.dep);
+ $('#bars').onclick=e=>{const t=e.target.closest('[data-m]');if(!t)return;state.dep=+t.dataset.m;renderResult()};
+ // linha do tempo
+ $('#rTl').innerHTML=f.map(x=>{const l=lvlOf(x.risk);const tag=x.risk>5?`<span class="tag" style="border:1px solid ${l[1]};color:${l[1]}">${x.rain>50?'Pista molhada':'Vento forte'}${x.feel<8?' · frio no guidão':''}</span>`:'';
+  return `<div class="pt"><div class="tm">${hm(x.at)}</div><div class="rail"><span class="dot" style="background:${l[1]}"></span></div><div class="body"><div class="name">${x.name}${x.km?` · ${D(x.km)}`:''}</div><div class="wx"><span>${T(x.temp)}</span><span>${x.rain}% chuva</span><span>${V(x.wind)}</span></div>${tag}</div></div>`}).join('');
+}
+
+renderClassics();renderTools();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

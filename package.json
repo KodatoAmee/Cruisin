@@ -1,0 +1,16 @@
+{
+  "name": "cruisin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cruisin’ — previsão do tempo na rota para motociclistas",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node qa/run.js dist",
+    "serve": "npx --yes serve dist -l 4173"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "html-minifier-terser": "^7.2.0",
+    "playwright": "^1.48.0"
+  }
+}

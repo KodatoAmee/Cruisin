@@ -1,0 +1,127 @@
+[
+ {
+  "id": "T01",
+  "name": "Home carrega marca, 4 rotas clássicas e 6 ferramentas",
+  "ok": true
+ },
+ {
+  "id": "T02-320",
+  "name": "Sem rolagem lateral a 320px (home e resultado)",
+  "ok": true
+ },
+ {
+  "id": "T02-375",
+  "name": "Sem rolagem lateral a 375px (home e resultado)",
+  "ok": true
+ },
+ {
+  "id": "T02-430",
+  "name": "Sem rolagem lateral a 430px (home e resultado)",
+  "ok": true
+ },
+ {
+  "id": "T02-768",
+  "name": "Sem rolagem lateral a 768px (home e resultado)",
+  "ok": true
+ },
+ {
+  "id": "T02-1280",
+  "name": "Sem rolagem lateral a 1280px (home e resultado)",
+  "ok": true
+ },
+ {
+  "id": "T03",
+  "name": "Busca filtra sugestões e mostra estado vazio com o termo",
+  "ok": true
+ },
+ {
+  "id": "T04",
+  "name": "Abrir rota mostra carregando e depois o resultado completo",
+  "ok": true
+ },
+ {
+  "id": "T05",
+  "name": "Simulador recalcula ao tocar outro horário",
+  "ok": true
+ },
+ {
+  "id": "T06",
+  "name": "Troca de unidades muda km para mi no resultado",
+  "ok": true
+ },
+ {
+  "id": "T07",
+  "name": "Horário: confiança muda e data além de 15 dias é recusada",
+  "ok": true
+ },
+ {
+  "id": "T08",
+  "name": "Sem permissão de GPS mostra a folha com as duas saídas",
+  "ok": true
+ },
+ {
+  "id": "T09",
+  "name": "Folha abre com foco dentro e fecha com Esc",
+  "ok": true
+ },
+ {
+  "id": "T10",
+  "name": "Ações de conta pedem login quando a pessoa não entrou",
+  "ok": true
+ },
+ {
+  "id": "T11",
+  "name": "Login: campos vazios, e-mail inválido, senha errada leva a criar conta",
+  "ok": true
+ },
+ {
+  "id": "T11b",
+  "name": "Criar conta: senha curta, conta existente e confirmação com reenvio",
+  "ok": true
+ },
+ {
+  "id": "T11c",
+  "name": "Mostrar senha e botão Google com aviso quando ainda não está ativo",
+  "ok": true
+ },
+ {
+  "id": "T12",
+  "name": "Logado: salvar roteiro aparece em Meus roteiros",
+  "ok": true
+ },
+ {
+  "id": "T13",
+  "name": "Logado: unidades, casa/trabalho e contato de SOS ficam salvos",
+  "ok": true
+ },
+ {
+  "id": "T14",
+  "name": "Comboio: criar grupo, ver código, mandar mensagem e recusar código inválido",
+  "ok": true
+ },
+ {
+  "id": "T15",
+  "name": "Mensagem com HTML aparece como texto (sem injeção de código)",
+  "ok": true
+ },
+ {
+  "id": "T16",
+  "name": "Sair da conta volta ao estado sem login",
+  "ok": true
+ },
+ {
+  "id": "T17a",
+  "name": "Acessibilidade (axe, sérias e críticas): home",
+  "ok": true
+ },
+ {
+  "id": "T17b",
+  "name": "Acessibilidade (axe, sérias e críticas): resultado",
+  "ok": true
+ },
+ {
+  "id": "T17c",
+  "name": "Acessibilidade (axe, sérias e críticas): folha de login",
+  "ok": true
+ }
+]
