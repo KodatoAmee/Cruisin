@@ -2,7 +2,18 @@
    Senhas e sessões ficam no Supabase Auth. As tabelas só guardam dados do usuário logado, protegidas por RLS. */
 const SB_URL = 'https://geutbqxrvjuosyqxywhp.supabase.co';
 const SB_KEY = 'sb_publishable_PyW_3YOPyWZ2gxmFgSgQCg_QZ0w775o';
-const sb = window.supabase.createClient(SB_URL, SB_KEY);
+/* Se a biblioteca do Supabase não carregar (CDN bloqueada, sem internet), o app segue funcionando
+   sem contas: cada chamada ao banco devolve um erro amigável em vez de derrubar a página. */
+const sbOffline = () => {
+  const res = { data: null, error: { message: 'Sem conexão com o servidor de contas. Tente de novo mais tarde.' } };
+  const stub = new Proxy(function () {}, {
+    get: (_t, k) => k === 'then' ? (ok, ko) => Promise.resolve(res).then(ok, ko) : stub,
+    apply: () => stub
+  });
+  console.warn('Cruisin’: supabase-js indisponível; contas e dados salvos desativados.');
+  return stub;
+};
+const sb = window.supabase?.createClient ? window.supabase.createClient(SB_URL, SB_KEY) : sbOffline();
 let me = null, prefs = null, myRoutes = [], chatSub = null;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
