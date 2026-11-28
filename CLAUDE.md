@@ -34,7 +34,7 @@ npm run serve      # serve dist/ em http://localhost:4173
   - Realtime ligado em messages e convoy_members.
   - Se o supabase-js não carregar (CDN bloqueada, ex.: sessões na nuvem do Claude), `web/app.js` usa um stub: o app abre, a previsão funciona e login/salvar mostram "Sem conexão com o servidor de contas".
   - Auth: e-mail e senha com confirmação por e-mail. Google **desligado** por enquanto.
-  - Em 26/11/2026 o projeto estava **pausado (INACTIVE)**; precisa ser restaurado no painel antes de usar. O plano gratuito permite 2 projetos ativos.
+  - Restaurado em 28/11/2026 (ACTIVE_HEALTHY). No plano gratuito o Supabase pausa projetos parados há ~7 dias; se pausar de novo, restaurar pelo painel ou pelo MCP (`restore_project`). O plano gratuito permite 2 projetos ativos.
 - **Figma:** arquivo "Cruisin’ — Redesign" (key `wanuAubvej7y1ZCghujVWi`), time "A equipe de Mario Kodato". Páginas Fundamentos (25 variáveis, 10 estilos de texto), Componentes, Telas (8).
 - **Obsidian:** cofre Locke, `UX-UI/Cruisin.md` (histórico) e `UX-UI/Cruisin-memory.md`.
 
@@ -50,7 +50,7 @@ bg #0B0D10 · surface #14171C · surface-2 #1C2027 · line #262B33 · text #F2F3
 - Mudança de esquema: nova migração em `supabase/migrations/`, depois aplicar no projeto remoto.
 
 ## Pendências
-- [ ] Restaurar o projeto Supabase `cruisin` (está pausado).
+- [x] Restaurar o projeto Supabase `cruisin` (feito em 28/11/2026).
 - [ ] Login com Google: (1) Supabase → URL Configuration: Site URL `https://cruisin-koda-pro.vercel.app` e Redirect `https://cruisin-koda-pro.vercel.app/**`; (2) Google Cloud (marioluiskodato@gmail.com): projeto "Cruisin", tela de consentimento externa, cliente OAuth Web com redirect `https://geutbqxrvjuosyqxywhp.supabase.co/auth/v1/callback`; (3) Supabase → Providers → Google: colar ID e chave secreta.
 - [ ] Promover a conta de admin quando existir.
 - [ ] Ligar API de previsão do tempo real.
