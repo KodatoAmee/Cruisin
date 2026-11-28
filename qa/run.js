@@ -32,7 +32,7 @@ const openRoute = async (p, k = 'rastro') => { await p.click(`#classics [data-ro
 const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'piloto@teste.local'); await p.fill('#aPass', 'teste123'); await p.click('#authForm button[type=submit]'); await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'P'); };
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 
   await test('T01', 'Home carrega marca, 4 rotas clássicas e 6 ferramentas', async p => {
     expect((await txt(p, '.brand')).includes('Cruisin’'), 'marca ausente');
