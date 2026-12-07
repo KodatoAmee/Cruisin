@@ -1,0 +1,15 @@
+##Vehicle
+"Nome","Modelo","Placa","Vol. do tanque(L)","Ano","Observação","Valor de compra","Valor de venda"
+"Minha","Moto Teste 650","AAA0A00","13.7","2023","","0","0"
+
+##Refuelling
+"Odômetro (km)","Data","Combustível","Preço / L","Valor total","Volume","Completou o tanque","Segundo combustível","Preço / L","Valor total","Volume","Completou o tanque 2","Terceiro combustível","Preço / L","Valor total","Volume","Completou o tanque 3","Média (km/L)","Tipo de recarga","Bateria inicial (%)","Bateria final (%)","Duração (min)","Posto de combustível","Motorista","Forma de pagamento","Motivo","Observação","Desconto"
+"1000","2024-01-01 08:00:00","Gas. Comum","6.00","60","10","Sim","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"1230","2024-01-10 08:00:00","Gas. Comum","6.00","60","10","Sim","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"1460","2024-01-20 08:00:00","Gas. Comum","6.10","61","10","Sim","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"1690","2024-02-01 08:00:00","Gas. Comum","5.90","2000","339.0","Sim","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"1920","2024-02-10 08:00:00","Gas. Comum","59.90","59.90","1","Sim","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"2150","2024-02-20 08:00:00","Gas. Comum","6.00","30","5","Não","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"2380","2024-03-01 08:00:00","Gas. Comum","6.00","30","5","Sim","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"3000","2024-03-10 08:00:00","Gas. Comum","6.00","60","10","Sim","","0","0","0","Não","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
+"3230","2024-03-20 08:00:00","Gas. Comum","6.00","45","7.5","Sim","Gas. Aditivada","7","17.5","2.5","Sim","","0","0","0","Não","0","","0","0","","Posto Teste","Piloto","Pix","","","0"
