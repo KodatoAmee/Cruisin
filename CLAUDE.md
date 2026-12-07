@@ -9,6 +9,7 @@ As previsões ainda são **simuladas** no front (não há API de clima real).
 
 ## Estrutura
 - `web/index.html`: marcação, CSS e JS principal (simulação da previsão, telas home/busca/resultado, folhas, estados).
+- `web/vendor/`: supabase-js 2.45.4 (UMD) servido localmente, sem CDN.
 - `web/app.js`: camada de dados Supabase (login, preferências, roteiros, rotas clássicas, contatos SOS, comboio com chat em tempo real).
 - `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia o app.js). É o `dist/` que vai para a Vercel.
 - `qa/run.js` + `qa/mock-supabase.js`: 25 testes Playwright com Supabase simulado em memória e checagem axe.
