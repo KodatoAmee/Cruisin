@@ -1,7 +1,7 @@
 // Supabase simulado em memória para testes de interface. Imita a API usada pelo app.
 (function () {
   const db = { profiles: [], preferences: [], routes: [], route_forecasts: [], sos_contacts: [], convoys: [], convoy_members: [], messages: [],
-    bikes: [], stations: [], entries: [], fuel_entries: [], service_entries: [], service_items: [], expense_entries: [], reminders: [],
+    bikes: [], stations: [], entries: [], fuel_entries: [], service_entries: [], service_items: [], expense_entries: [], reminders: [], trips: [], trip_points: [], checklist_templates: [], checklist_runs: [],
     classic_routes: [{ slug: 'serra-do-rio-do-rastro', name: 'Serra do Rio do Rastro', sort_order: 1 }, { slug: 'rastro-da-serpente', name: 'Rastro da Serpente', sort_order: 2 }, { slug: 'estrada-da-graciosa', name: 'Estrada da Graciosa', sort_order: 3 }, { slug: 'rio-santos', name: 'Rio-Santos', sort_order: 4 }] };
   window.__db = db;
   let user = null, authCb = null, uid = 0;
@@ -16,7 +16,7 @@
     return out;
   }
   function cascade(table, row) {
-    const kids = { entries: [['fuel_entries', 'entry_id', 'id'], ['service_entries', 'entry_id', 'id'], ['expense_entries', 'entry_id', 'id']], service_entries: [['service_items', 'entry_id', 'entry_id']], bikes: [['entries', 'bike_id', 'id'], ['reminders', 'bike_id', 'id']] }[table] || [];
+    const kids = { entries: [['fuel_entries', 'entry_id', 'id'], ['service_entries', 'entry_id', 'id'], ['expense_entries', 'entry_id', 'id']], service_entries: [['service_items', 'entry_id', 'entry_id']], bikes: [['entries', 'bike_id', 'id'], ['reminders', 'bike_id', 'id']], trips: [['trip_points', 'trip_id', 'id']] }[table] || [];
     for (const [t, fk, pk] of kids) for (const c of db[t].filter(x => x[fk] === row[pk])) { db[t].splice(db[t].indexOf(c), 1); cascade(t, c); }
   }
   function q(table) {

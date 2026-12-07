@@ -150,6 +150,36 @@
   "ok": true
  },
  {
+  "id": "T30",
+  "name": "Checklist pré-viagem: exige marcar tudo, anota o que precisa de atenção e guarda o resultado",
+  "ok": true
+ },
+ {
+  "id": "T31",
+  "name": "Rolê com GPS: grava trajeto, distância e tempo; abastecimento no rolê entra no custo da viagem",
+  "ok": true
+ },
+ {
+  "id": "T32",
+  "name": "Rota da previsão vira rolê com o roteiro já ligado",
+  "ok": true
+ },
+ {
+  "id": "T33",
+  "name": "Comboio: começar rolê com o grupo compartilha a posição",
+  "ok": true
+ },
+ {
+  "id": "T17g",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: rolês",
+  "ok": true
+ },
+ {
+  "id": "T17h",
+  "name": "Acessibilidade (axe, sérias e críticas): checklist pré-viagem",
+  "ok": true
+ },
+ {
   "id": "T17d",
   "name": "Acessibilidade (axe, sérias e críticas): garagem: histórico",
   "ok": true

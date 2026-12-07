@@ -78,9 +78,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       <button data-add="service">${svg('wrench')}Manutenção</button>
       <button data-add="expense">${svg('receipt')}Despesa</button>
     </div>
-    <div class="seg" role="tablist" aria-label="Seções da garagem" style="margin-top:14px;grid-template-columns:repeat(3,1fr)">
-      <button role="tab" data-tab="tl">Histórico</button><button role="tab" data-tab="dash">Painel</button><button role="tab" data-tab="rem">Lembretes</button>
-    </div>
+    <div class="seg" role="tablist" aria-label="Seções da garagem" id="gTabs" style="margin-top:14px"></div>
   </div>
   <div id="gBody"></div>
   <div class="pad" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">
@@ -156,10 +154,11 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
     if (!b) { $('#gHead').innerHTML = `<div class="empty"><b>Sua garagem está vazia</b><p>Cadastre sua moto para registrar abastecimentos, manutenção e despesas.</p><button class="btn" id="gFirst">Cadastrar moto</button></div>`; $('#gFirst').onclick = () => bikeForm(null, true); $('#gQuick').hidden = true; view.querySelector('.seg').hidden = true; $('#gBody').innerHTML = ''; return; }
     $('#gQuick').hidden = false; view.querySelector('.seg').hidden = false;
     const s = C.stats(g.entries, segs()), odo = odoNow();
-    $('#gHead').innerHTML = `<h2 class="disp">${esc(b.nickname)}</h2><p>${esc([b.make, b.model, b.year].filter(Boolean).join(' '))}${odo != null ? ` · ${n0(odo)} km` : ''}${s.kmpl ? ` · ${C.fmt(s.kmpl, 1)} km/L` : ''}</p>`;
-    view.querySelectorAll('[data-tab]').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === g.tab));
+    $('#gHead').innerHTML = `<h2 class="disp">${esc(b.nickname)}</h2><p>${esc([[b.make, b.model, b.year].filter(Boolean).join(' '), odo != null ? n0(odo) + ' km' : '', s.kmpl ? C.fmt(s.kmpl, 1) + ' km/L' : ''].filter(Boolean).join(' · '))}</p>`;
+    $('#gTabs').style.gridTemplateColumns = `repeat(${TABS.length},1fr)`;
+    $('#gTabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === g.tab}">${l}</button>`).join('');
     updateHomeRow();
-    ({ tl: renderTimeline, dash: renderDash, rem: renderReminders })[g.tab]();
+    (TABS.find(t => t[0] === g.tab) || TABS[0])[2]();
   }
   view.addEventListener('click', async e => {
     const t = e.target.closest('[data-tab]'); if (t) { g.tab = t.dataset.tab; return render(); }
@@ -172,6 +171,9 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
   $('#gEditBike').onclick = () => bikeForm(bike());
   $('#gImport').onclick = () => importSheet();
   $('#gExport').onclick = () => exportCsv();
+
+  // abas: [chave, rótulo, desenhar]. Outros módulos (rolês) acrescentam as suas via Garage.addTab.
+  const TABS = [['tl', 'Histórico', () => renderTimeline()], ['dash', 'Painel', () => renderDash()], ['rem', 'Lembretes', () => renderReminders()]];
 
   /* ---------- histórico ---------- */
   function titleOf(e) {
@@ -323,7 +325,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       r = await sb.from('entries').update(head).eq('id', id);
       if (!r.error && detTable) r = await sb.from(detTable).update(det).eq('entry_id', id);
     } else {
-      r = await sb.from('entries').insert({ id, user_id: me.id, source: 'app', ...head });
+      r = await sb.from('entries').insert({ id, user_id: me.id, source: 'app', ...(window.Garage.tripId?.() ? { trip_id: window.Garage.tripId() } : {}), ...head });
       if (!r.error && detTable) { r = await sb.from(detTable).insert({ entry_id: id, ...det }); if (r.error) await sb.from('entries').delete().eq('id', id); }
     }
     if (r.error) { say('Não foi possível salvar: ' + r.error.message); return false; }
@@ -413,7 +415,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
         for (let i = 0; i < n; i++) {
           const d = new Date(base); d.setMonth(d.getMonth() + i);
           const id = uuid(), amount = i === n - 1 ? C.round(total - part * (n - 1), 2) : part;
-          heads.push({ id, user_id: me.id, source: 'app', bike_id: g.bikeId, kind: 'expense', occurred_at: d.toISOString(), odometer: i ? null : c.odometer, total_amount: amount, payment: val('fPay') || null, notes: val('fNotes') || null, validation_flags: i ? [] : flags });
+          heads.push({ id, user_id: me.id, source: 'app', ...(i === 0 && window.Garage.tripId?.() ? { trip_id: window.Garage.tripId() } : {}), bike_id: g.bikeId, kind: 'expense', occurred_at: d.toISOString(), odometer: i ? null : c.odometer, total_amount: amount, payment: val('fPay') || null, notes: val('fNotes') || null, validation_flags: i ? [] : flags });
           dets.push({ entry_id: id, expense: type, installment_no: n > 1 ? i + 1 : null, installment_total: n > 1 ? n : null, installment_group: group });
         }
         let r = await sb.from('entries').insert(heads);
@@ -613,6 +615,10 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       };
     };
   }
+
+  // API para os outros módulos da garagem (rolês, checklist)
+  window.Garage = { g, L, KC, uuid, one, bike, odoNow, money, dd, toLocal, fromLocal, val, say,
+    addTab: (k, l, fn, at) => { TABS.splice(at ?? TABS.length, 0, [k, l, fn]); }, reload: async () => { await loadBike(); render(); }, ensure: async () => { if (!g.bikes.length) await loadBikes(); if (!g.loaded) await loadBike(); }, render, tripId: null, fuelForm, expenseForm };
 
   /* ---------- exportar ---------- */
   function exportCsv() {

@@ -11,8 +11,9 @@ As previsões ainda são **simuladas** no front (não há API de clima real).
 - `web/index.html`: marcação, CSS e JS principal (simulação da previsão, telas home/busca/resultado, folhas, estados).
 - `web/app.js`: camada de dados Supabase (login, preferências, roteiros, rotas clássicas, contatos SOS, comboio com chat em tempo real).
 - `web/garage-core.js`: regras da garagem sem interface (consumo cheio a cheio, validação que explica, lembretes, painel, leitura de CSV). Roda no navegador e no Node.
+- `web/rides.js`: rolês com GPS (grava com a tela aberta, retoma após recarregar), checklist pré-viagem, botão "Rolê nesta rota" no resultado e "Começar rolê com o grupo" no comboio (compartilha posição em convoy_members).
 - `web/garage.js`: tela "Minha garagem" (motos, abastecimento, manutenção, despesas, lembretes, painel, importar e exportar CSV). Carrega depois do app.js e reaproveita `sb`, `me`, `sheet` e `show`.
-- `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia o app.js). É o `dist/` que vai para a Vercel.
+- `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia os scripts). É o `dist/` que vai para a Vercel.
 - `qa/run.js` + `qa/mock-supabase.js`: testes Playwright com Supabase simulado em memória e checagem axe.
 - `qa/core.test.js`: testes de unidade das regras da garagem (`node --test qa/*.test.js`). `qa/fixtures/` só tem dados fictícios; nunca commitar o CSV real do Kodato.
 - `supabase/migrations/*.sql` + `supabase/seed.sql`: esquema aplicado no projeto remoto (RLS em todas as tabelas).
@@ -30,7 +31,7 @@ npm run serve      # serve dist/ em http://localhost:4173
 ```
 
 ## Serviços
-- **Vercel:** https://cruisin-koda-pro.vercel.app, time "Projetos Koda" (koda-pro), projeto `cruisin`. Produção pública; prévias com login da Vercel. Deploy: `npx vercel deploy dist --prod` (ou pelo MCP da Vercel enviando `dist/index.html` e `dist/app.js`).
+- **Vercel:** https://cruisin-koda-pro.vercel.app, time "Projetos Koda" (koda-pro), projeto `cruisin`. Produção pública; prévias com login da Vercel. Deploy: `npx vercel deploy dist --prod` (ou pelo MCP da Vercel enviando todos os arquivos de `dist/`).
 - **Supabase:** projeto `cruisin`, ref `geutbqxrvjuosyqxywhp`, org koda-projects, região São Paulo. URL e chave publicável estão no topo de `web/app.js` (chave publicável é pública por design; a segurança vem do RLS).
   - Tabelas: profiles, preferences, sos_contacts, routes, route_forecasts, classic_routes, convoys, convoy_members, messages, admins.
   - Garagem: bikes, stations, entries (+ fuel_entries, service_entries/service_items, expense_entries), reminders, trips/trip_points, checklist_templates/checklist_runs, attachments. Views fuel_segments, monthly_costs, bike_stats (security_invoker). RLS por user_id.
