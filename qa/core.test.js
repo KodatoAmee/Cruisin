@@ -106,3 +106,22 @@ test('rolê: distância, tempo em movimento, paradas e filtro de ruído', () => 
   assert.ok(G.trackPath(pts).startsWith('M'));
   assert.equal(G.duration(3720), '1h02');
 });
+
+test('recarga elétrica não mistura com combustível e usa a bateria como limite', () => {
+  const ev = (id, odo, kwh, price, d) => ({ id, electric: true, occurred_at: d, odometer: odo, liters: kwh, price, total: kwh * price, full_tank: true });
+  const gas = (id, odo, d) => ({ id, occurred_at: d, odometer: odo, liters: 10, price: 6, total: 60, full_tank: true });
+  const hist = [gas('g1', 1000, '2026-01-01'), ev('e1', 1100, 5, 1, '2026-01-05'), ev('e2', 1200, 5, 1.1, '2026-01-10'), ev('e3', 1300, 5, 0.9, '2026-01-15')];
+  const ok = G.validateFuel(ev(null, 1400, 5, 1, '2026-01-20'), hist, { tank_liters: 13, battery_kwh: 10 });
+  assert.deepEqual(ok, [], 'R$ 1/kWh não pode ser comparado com R$ 6/L');
+  const big = G.validateFuel(ev(null, 1400, 50, 1, '2026-01-20'), hist, { battery_kwh: 10 });
+  assert.equal(big[0].code, 'volume_over_tank'); assert.ok(big[0].message.includes('kWh'));
+  const segs = G.segments(hist.filter(h => h.electric));
+  assert.equal(segs[0].km_per_liter, 20); // 100 km / 5 kWh
+});
+
+test('receita fica fora do custo e entra no saldo', () => {
+  const s = G.stats([
+    { id: 'a', kind: 'fuel', occurred_at: '2026-01-01', odometer: 100, total_amount: 50 },
+    { id: 'b', kind: 'income', occurred_at: '2026-01-02', odometer: 200, total_amount: 300 }], []);
+  assert.equal(s.total, 50); assert.equal(s.income, 300); assert.equal(s.balance, 250); assert.equal(s.byKind.income, undefined);
+});

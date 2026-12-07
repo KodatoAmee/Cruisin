@@ -170,6 +170,41 @@
   "ok": true
  },
  {
+  "id": "T40",
+  "name": "Receitas: moto de trabalho registra receita e o painel mostra saldo",
+  "ok": true
+ },
+ {
+  "id": "T41",
+  "name": "Recarga elétrica: kWh, limite da bateria e km/kWh separados do km/L",
+  "ok": true
+ },
+ {
+  "id": "T42",
+  "name": "Vários combustíveis: soma litros e total, preço médio e guarda cada parte",
+  "ok": true
+ },
+ {
+  "id": "T43",
+  "name": "Frota: convite por código, motorista registra, dono vê por motorista e a visão da frota",
+  "ok": true
+ },
+ {
+  "id": "T17i",
+  "name": "Acessibilidade (axe, sérias e críticas): recarga elétrica",
+  "ok": true
+ },
+ {
+  "id": "T17j",
+  "name": "Acessibilidade (axe, sérias e críticas): vários combustíveis",
+  "ok": true
+ },
+ {
+  "id": "T17k",
+  "name": "Acessibilidade (axe, sérias e críticas): editar moto com motoristas",
+  "ok": true
+ },
+ {
   "id": "T17g",
   "name": "Acessibilidade (axe, sérias e críticas): garagem: rolês",
   "ok": true

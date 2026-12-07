@@ -388,6 +388,98 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect(m.last_lat === -23.03 && m.last_seen_at, 'posição não foi compartilhada');
   }, b);
 
+  /* ---------- receitas, recarga elétrica, vários combustíveis e frota ---------- */
+  const editBike = async (p, fn) => { await p.click('#gEditBike'); await p.waitForSelector('#bNick'); await fn(); await p.click('#fForm button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' }); };
+
+  await test('T40', 'Receitas: moto de trabalho registra receita e o painel mostra saldo', async p => {
+    await garage(p);
+    expect(await p.isHidden('#gAddIncome'), 'botão Receita apareceu no uso pessoal');
+    await editBike(p, () => p.selectOption('#bUse', 'work'));
+    await p.click('[data-add="income"]'); await p.selectOption('#fSrc', 'delivery');
+    await p.fill('#fWhen', '2026-11-02T18:00'); await p.fill('#fTot', '500'); await p.fill('#fCli', 'App de entregas');
+    await p.click('#fSave'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' });
+    expect((await txt(p, '#gBody')).includes('+ R$ 500,00'), 'receita não aparece com sinal de +');
+    await p.click('[data-tab="dash"]'); await p.click('[data-period="all"]');
+    const d = await txt(p, '#gBody');
+    expect(d.includes('Receita') && d.includes('R$ 500,00') && d.includes('R$ 440,00') && d.includes('Custo total') && d.includes('R$ 60,00'), 'painel sem receita/saldo: ' + d.slice(0, 300));
+  }, b);
+
+  await test('T41', 'Recarga elétrica: kWh, limite da bateria e km/kWh separados do km/L', async p => {
+    await garage(p, 'Volt', '');
+    await editBike(p, async () => { await p.selectOption('#bPower', 'electric'); await p.fill('#bBat', '15'); });
+    await p.click('[data-add="fuel"]');
+    expect((await p.inputValue('#fFuel')) === 'electric' && (await txt(p, '#lQty')) === 'kWh' && await p.isVisible('#fB0'), 'formulário não virou recarga');
+    await p.fill('#fWhen', '2026-11-01T08:00'); await p.fill('#fOdo', '1000'); await p.fill('#fPrice', '1'); await p.fill('#fLit', '40');
+    await p.click('#fSave');
+    expect((await txt(p, '#fFlags')).includes('passam da bateria de 15'), 'sem alerta de bateria');
+    await p.keyboard.press('Escape');
+    for (const [d, odo] of [['2026-11-01T08:00', 1000], ['2026-11-03T08:00', 1100], ['2026-11-05T08:00', 1200]]) {
+      await p.click('[data-add="fuel"]'); await p.fill('#fWhen', d); await p.fill('#fOdo', String(odo)); await p.fill('#fPrice', '1'); await p.fill('#fLit', '10');
+      await p.fill('#fB0', '20'); await p.fill('#fB1', '100');
+      await p.click('#fSave'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    }
+    const fe = await p.evaluate(() => window.__db.fuel_entries[0]);
+    expect(fe.fuel === 'electric' && fe.energy_kwh === 10 && fe.price_per_kwh === 1 && fe.liters == null && fe.battery_end_pct === 100, 'recarga gravada errado: ' + JSON.stringify(fe));
+    expect((await txt(p, '#gHead p')).includes('10,0 km/kWh'), 'km/kWh ausente no topo');
+    await p.click('[data-tab="dash"]');
+    expect((await txt(p, '#gBody')).includes('Consumo elétrico') && !(await txt(p, '#gBody')).includes('km/L'), 'painel misturou km/L com recarga');
+  }, b);
+
+  await test('T42', 'Vários combustíveis: soma litros e total, preço médio e guarda cada parte', async p => {
+    await garage(p);
+    await p.click('[data-add="fuel"]'); await p.fill('#fWhen', '2026-11-01T08:00'); await p.fill('#fOdo', '1000');
+    await p.click('#fMix');
+    await p.fill('.part[data-p="0"] [data-f=liters]', '7,5'); await p.fill('.part[data-p="0"] [data-f=amount]', '45');
+    await p.fill('.part[data-p="1"] [data-f=liters]', '2,5'); await p.fill('.part[data-p="1"] [data-f=amount]', '17,5');
+    expect((await p.inputValue('#fLit')) === '10' && (await p.inputValue('#fTot')) === '62,5' && (await p.inputValue('#fPrice')) === '6,25', 'soma/preço médio errados');
+    await p.click('#fSave'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    const parts = await p.evaluate(() => window.__db.fuel_entry_parts.map(x => x.fuel + ':' + x.liters));
+    expect(parts.join() === 'gasoline:7.5,gasoline_premium:2.5', 'partes: ' + parts);
+    expect((await txt(p, '#gBody [data-entry]')).includes('comum + aditivada'), 'histórico não mostra a mistura');
+  }, b);
+
+  await test('T43', 'Frota: convite por código, motorista registra, dono vê por motorista e a visão da frota', async p => {
+    await garage(p);
+    await p.click('#gEditBike'); await p.waitForSelector('#bCode'); await p.click('#bCode');
+    await p.waitForSelector('#bCodeOff');
+    const code = await p.evaluate(() => window.__db.bikes[0].invite_code);
+    expect(/^[A-Z0-9]{8}$/.test(code), 'código inválido: ' + code);
+    await p.keyboard.press('Escape');
+    await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' });
+    await p.click('#v-garage [data-home]'); await p.click('#acctBtn'); await p.click('#logout');
+    await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'Entrar');
+    await p.click('#acctBtn'); await p.fill('#aEmail', 'garupa@teste.local'); await p.fill('#aPass', 'teste123'); await p.click('#authForm button[type=submit]');
+    await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'G');
+    await p.click('#garageRow'); await p.waitForSelector('#gNewBike'); await p.click('#gNewBike'); await p.click('#bJoin');
+    await p.fill('#jCode', 'ERRADO12'); await p.click('#fForm button[type=submit]');
+    expect((await txt(p, '#fMsg')).includes('Código inválido'), 'código errado aceito');
+    await p.fill('#jCode', code.toLowerCase()); await p.click('#fForm button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    expect((await txt(p, '#gBikes')).includes('motorista'), 'moto não marcada como de motorista');
+    await fuel(p, { when: '2026-11-10T08:00', odo: 1230, price: '6', tot: '30' });
+    await p.click('[data-tab="rem"]'); expect(await p.locator('#gNewRem').count() === 0, 'motorista pode criar lembrete');
+    await p.click('#v-garage [data-home]'); await p.click('#acctBtn'); await p.click('#logout');
+    await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'Entrar');
+    await login(p); await p.click('#garageRow'); await p.waitForSelector('#gBody [data-entry]');
+    expect((await txt(p, '#gBody')).includes('por Garupa'), 'registro do motorista sem autor');
+    await p.click('[data-tab="dash"]'); await p.click('[data-period="all"]');
+    expect((await txt(p, '#gBody')).includes('Custo por motorista'), 'sem custo por motorista');
+    await p.click('#gNewBike'); await p.fill('#bNick', 'Scrambler'); await p.click('#fForm button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    await p.click('#gFleet'); await p.waitForSelector('#sheet table');
+    expect(await p.locator('#sheet tbody tr').count() === 2, 'frota sem as 2 motos');
+  }, b);
+
+  for (const [id, label, prep] of [['T17i', 'recarga elétrica', async p => { await garage(p); await p.click('[data-add="fuel"]'); await p.selectOption('#fFuel', 'electric'); }],
+    ['T17j', 'vários combustíveis', async p => { await garage(p); await p.click('[data-add="fuel"]'); await p.click('#fMix'); }],
+    ['T17k', 'editar moto com motoristas', async p => { await garage(p); await p.click('#gEditBike'); await p.waitForSelector('#bCode'); }]]) {
+    await test(id, `Acessibilidade (axe, sérias e críticas): ${label}`, async p => {
+      await prep(p);
+      await p.addScriptTag({ content: AXE });
+      const r = await p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`));
+      expect(!r.length, r.join(' | '));
+    }, b);
+  }
+
   for (const [id, label, prep] of [['T17g', 'garagem: rolês', async p => { await garage(p); await p.click('[data-tab="trips"]'); await p.waitForSelector('#tStart'); }],
     ['T17h', 'checklist pré-viagem', async p => { await garage(p); await p.click('[data-tab="trips"]'); await p.click('#tCheck'); }]]) {
     await test(id, `Acessibilidade (axe, sérias e críticas): ${label}`, async p => {

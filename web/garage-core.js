@@ -77,17 +77,19 @@
   // history: abastecimentos já salvos da mesma moto (mesmo formato), bike: {tank_liters}
   function validateFuel(cand, history, bike = {}) {
     const flags = [];
-    const others = history.filter(h => h.id !== cand.id);
+    // recarga elétrica compara só com recargas (kWh e R$/kWh); combustível só com combustível
+    const ev = !!cand.electric, U = ev ? 'kWh' : 'L', KM = ev ? 'km/kWh' : 'km/L';
+    const others = history.filter(h => h.id !== cand.id && !!h.electric === ev);
     const t = time(cand.occurred_at);
     const price = num(cand.price), liters = num(cand.liters), total = num(cand.total);
-    const tank = num(bike.tank_liters);
+    const tank = num(ev ? bike.battery_kwh : bike.tank_liters);
 
-    odometerFlags(cand, others, flags);
+    odometerFlags(cand, history.filter(h => h.id !== cand.id), flags);
 
     if (tank && liters && liters > tank * 1.1) {
       const sug = [10, 100].map(d => total / d).find(x => price && x / price <= tank * 1.05 && x / price >= 0.5);
       flags.push({ code: 'volume_over_tank', severity: 'error',
-        message: `${fmt(liters, 1)} L não cabem no tanque de ${fmt(tank, 1)} L.` + (sug ? ` Você quis dizer ${money(sug)}?` : ' Confira o valor total e o volume.'),
+        message: ev ? `${fmt(liters, 1)} kWh passam da bateria de ${fmt(tank, 1)} kWh.` : `${fmt(liters, 1)} L não cabem no tanque de ${fmt(tank, 1)} L.` + (sug ? ` Você quis dizer ${money(sug)}?` : ' Confira o valor total e o volume.'),
         ...(sug ? { suggestion: { total: round(sug, 2), liters: round(sug / price, 3) } } : {}) });
     }
 
@@ -98,12 +100,12 @@
     if (price && mp && (price > mp * 1.5 || price < mp * 0.5)) {
       const sug = [10, 100, 0.1].map(d => price / d).find(x => x >= mp * 0.7 && x <= mp * 1.3);
       flags.push({ code: 'price_out_of_range', severity: 'error',
-        message: `Preço de ${money(price)}/L está fora da faixa recente (perto de ${money(mp)}/L).` + (sug ? ` Talvez ${fmt(sug, 3)}?` : ''),
+        message: `Preço de ${money(price)}/${U} está fora da faixa recente (perto de ${money(mp)}/${U}).` + (sug ? ` Talvez ${fmt(sug, 3)}?` : ''),
         ...(sug ? { suggestion: { price: round(sug, 3), ...(liters ? { total: round(sug * liters, 2) } : {}) } } : {}) });
     }
 
     if (price && liters && total && Math.abs(price * liters - total) > Math.max(0.5, total * 0.03)) {
-      flags.push({ code: 'total_mismatch', severity: 'warn', message: `${fmt(liters, 3)} L × ${money(price)} dá ${money(price * liters)}, não ${money(total)}. Algum desconto?`, suggestion: { total: round(price * liters, 2) } });
+      flags.push({ code: 'total_mismatch', severity: 'warn', message: `${fmt(liters, 3)} ${U} × ${money(price)} dá ${money(price * liters)}, não ${money(total)}. Algum desconto?`, suggestion: { total: round(price * liters, 2) } });
     }
 
     // consumo do trecho que este registro fecha
@@ -114,8 +116,8 @@
       const refs = validKmpl(segments(others.filter(h => !hasError(h))));
       const ref = refs.length >= 3 ? median(refs) : null; // com menos de 3 trechos, a média ainda não diz nada
       if (mine && mine.km_per_liter && ref) {
-        if (mine.km_per_liter > ref * 1.6) flags.push({ code: 'consumption_too_high', severity: 'warn', message: `${fmt(mine.km_per_liter, 1)} km/L é bem acima da sua média (${fmt(ref, 1)}). Ficou algum abastecimento sem registro?`, suggestion: { missed_previous: true } });
-        else if (mine.km_per_liter < ref * 0.6) flags.push({ code: 'consumption_too_low', severity: 'warn', message: `${fmt(mine.km_per_liter, 1)} km/L é bem abaixo da sua média (${fmt(ref, 1)}). O tanque ficou cheio de verdade?`, suggestion: { full_tank: false } });
+        if (mine.km_per_liter > ref * 1.6) flags.push({ code: 'consumption_too_high', severity: 'warn', message: `${fmt(mine.km_per_liter, 1)} ${KM} é bem acima da sua média (${fmt(ref, 1)}). Ficou algum abastecimento sem registro?`, suggestion: { missed_previous: true } });
+        else if (mine.km_per_liter < ref * 0.6) flags.push({ code: 'consumption_too_low', severity: 'warn', message: `${fmt(mine.km_per_liter, 1)} ${KM} é bem abaixo da sua média (${fmt(ref, 1)}). ${ev ? 'A bateria carregou até o fim?' : 'O tanque ficou cheio de verdade?'}`, suggestion: { full_tank: false } });
       }
     }
     if (t > Date.now() + DAY) flags.push({ code: 'date_in_future', severity: 'warn', message: 'A data está no futuro. Confira o dia.' });
@@ -200,8 +202,9 @@
     const distance = odos.length > 1 ? Math.max(...odos) - Math.min(...odos) : 0;
     const dates = list.map(e => time(e.occurred_at));
     const days = dates.length ? Math.round((Math.max(...dates) - Math.min(...dates)) / DAY) + 1 : 0;
-    const byKind = {}; const byMonth = {};
+    const byKind = {}; const byMonth = {}; const byUser = {};
     for (const e of costs) {
+      if (e.user_id) byUser[e.user_id] = (byUser[e.user_id] || 0) + costOf(e);
       byKind[e.kind] = (byKind[e.kind] || 0) + costOf(e);
       const m = monthKey(e.occurred_at);
       (byMonth[m] = byMonth[m] || {})[e.kind] = (byMonth[m][e.kind] || 0) + costOf(e);
@@ -211,7 +214,7 @@
       total: round(total), income: round(income), balance: round(income - total), distance, days,
       perKm: distance ? round(total / distance, 3) : null, perDay: days ? round(total / days) : null, kmPerDay: days ? round(distance / days, 1) : null,
       kmpl: round(median(validKmpl(segIn)), 1), segments: segIn.length, excludedSegments: segIn.filter(s => s.excluded).length,
-      errors: list.length - ok.length, byKind, byMonth
+      errors: list.length - ok.length, byKind, byMonth, byUser
     };
   }
   // Teto do gráfico: barras acima de 3× a mediana mensal são cortadas com marcador.
