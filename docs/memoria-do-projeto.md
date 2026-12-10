@@ -1,6 +1,6 @@
 ---
 title: "Cruisin’ — memória do projeto"
-tags: [cruisin, memoria-de-projeto, redesign, rotaclima, ux-ui]
+tags: [cruisin, memoria-de-projeto, redesign, ux-ui]
 atualizado: 2026-11-10
 type: reference
 area: "UX-UI"
@@ -19,7 +19,7 @@ related:
 Ler este arquivo primeiro ao retomar o projeto. Histórico completo e imagens: [[Cruisin]].
 
 ## O que é
-Redesign do rotaclima.app (previsão do tempo no km e no minuto da rota, para motociclistas). Produto renomeado para **Cruisin’** (com apóstrofo). A nota principal se chama `Cruisin.md`.
+App de previsão do tempo no km e no minuto da rota, para motociclistas. Nome do produto: **Cruisin’** (com apóstrofo). A nota principal se chama `Cruisin.md`.
 
 ## Decisões tomadas
 - Direção de design **A — "Para onde primeiro"**: campo de destino no topo, Casa/Trabalho, rotas clássicas em lista, ferramentas em grade (refs Mobbin: Lyft, Waymo, Google Maps, Careem).

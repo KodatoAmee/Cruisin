@@ -3,7 +3,7 @@
 Responder sempre em **português do Brasil**. O nome do produto é **Cruisin’** (com apóstrofo tipográfico).
 
 ## O que é
-Redesign do rotaclima.app: previsão do tempo no km e no minuto da rota, para motociclistas.
+App de previsão do tempo no km e no minuto da rota, para motociclistas.
 Direção de design **A — "Para onde primeiro"**: destino no topo, Casa/Trabalho, rotas clássicas em lista, ferramentas em grade.
 A previsão vem do **Open-Meteo** (sem chave, até 16 dias), consultada no navegador para as coordenadas de cada ponto da rota e cruzada com o horário em que a moto passa ali. Se a API falhar, o app mostra a previsão de exemplo (simulada) com um aviso.
 
