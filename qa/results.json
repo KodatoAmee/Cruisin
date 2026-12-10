@@ -230,6 +230,21 @@
   "ok": true
  },
  {
+  "id": "T18",
+  "name": "Previsão real: usa os dados do Open-Meteo em cada ponto da rota",
+  "ok": true
+ },
+ {
+  "id": "T18b",
+  "name": "Previsão real: neblina vira alerta no ponto a ponto",
+  "ok": true
+ },
+ {
+  "id": "T19",
+  "name": "Sem resposta da API de clima, mostra a previsão de exemplo com aviso",
+  "ok": true
+ },
+ {
   "id": "T17a",
   "name": "Acessibilidade (axe, sérias e críticas): home",
   "ok": true

@@ -5,16 +5,16 @@ Responder sempre em **português do Brasil**. O nome do produto é **Cruisin’*
 ## O que é
 Redesign do rotaclima.app: previsão do tempo no km e no minuto da rota, para motociclistas.
 Direção de design **A — "Para onde primeiro"**: destino no topo, Casa/Trabalho, rotas clássicas em lista, ferramentas em grade.
-As previsões ainda são **simuladas** no front (não há API de clima real).
+A previsão vem do **Open-Meteo** (sem chave, até 16 dias), consultada no navegador para as coordenadas de cada ponto da rota e cruzada com o horário em que a moto passa ali. Se a API falhar, o app mostra a previsão de exemplo (simulada) com um aviso.
 
 ## Estrutura
-- `web/index.html`: marcação, CSS e JS principal (simulação da previsão, telas home/busca/resultado, folhas, estados).
+- `web/index.html`: marcação, CSS e JS principal (previsão Open-Meteo com cache de 30 min e simulação de reserva, telas home/busca/resultado, folhas, estados).
 - `web/app.js`: camada de dados Supabase (login, preferências, roteiros, rotas clássicas, contatos SOS, comboio com chat em tempo real).
 - `web/garage-core.js`: regras da garagem sem interface (consumo cheio a cheio, validação que explica, lembretes, painel, leitura de CSV). Roda no navegador e no Node.
 - `web/rides.js`: rolês com GPS (grava com a tela aberta, retoma após recarregar), checklist pré-viagem, botão "Rolê nesta rota" no resultado e "Começar rolê com o grupo" no comboio (compartilha posição em convoy_members).
 - `web/garage.js`: tela "Minha garagem" (motos, abastecimento, manutenção, despesas, lembretes, painel, importar e exportar CSV). Carrega depois do app.js e reaproveita `sb`, `me`, `sheet` e `show`.
 - `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia os scripts). É o `dist/` que vai para a Vercel.
-- `qa/run.js` + `qa/mock-supabase.js`: testes Playwright com Supabase simulado em memória e checagem axe.
+- `qa/run.js` + `qa/mock-supabase.js`: testes Playwright com Supabase e Open-Meteo simulados e checagem axe. Por padrão a API de clima é bloqueada nos testes, então eles usam a previsão de exemplo, que é determinística.
 - `qa/core.test.js`: testes de unidade das regras da garagem (`node --test qa/*.test.js`). `qa/fixtures/` só tem dados fictícios; nunca commitar o CSV real do Kodato.
 - `supabase/migrations/*.sql` + `supabase/seed.sql`: esquema aplicado no projeto remoto (RLS em todas as tabelas).
 - `docs/`: imagens do redesign e a memória do projeto.
@@ -25,7 +25,7 @@ npm install
 npx playwright install chromium
 npm run dev        # servidor local de web/ em http://localhost:5173
 npm run build      # web/ -> dist/
-npm test           # unidade + build + testes de interface (esperado: tudo passando)
+npm test           # unidade + build + testes de interface (esperado: tudo passando; a API de clima é simulada)
 PW_CHROMIUM=/caminho/do/chrome npm test   # usa um Chrome já instalado em vez do baixado pelo Playwright
 npm run serve      # serve dist/ em http://localhost:4173
 ```
@@ -60,6 +60,7 @@ bg #0B0D10 · surface #14171C · surface-2 #1C2027 · line #262B33 · text #F2F3
 - [ ] Restaurar o projeto Supabase `cruisin` (está pausado).
 - [ ] Login com Google: (1) Supabase → URL Configuration: Site URL `https://cruisin-koda-pro.vercel.app` e Redirect `https://cruisin-koda-pro.vercel.app/**`; (2) Google Cloud (marioluiskodato@gmail.com): projeto "Cruisin", tela de consentimento externa, cliente OAuth Web com redirect `https://geutbqxrvjuosyqxywhp.supabase.co/auth/v1/callback`; (3) Supabase → Providers → Google: colar ID e chave secreta.
 - [ ] Promover a conta de admin quando existir.
-- [ ] Ligar API de previsão do tempo real.
+- [x] Ligar API de previsão do tempo real (Open-Meteo). Uso gratuito só não comercial: se o Cruisin’ for comercial, precisa do plano pago com chave.
+- [ ] Rotas digitadas livremente (geocodificação e traçado real); hoje só as rotas cadastradas em `ROUTES`/`CITY` têm coordenadas.
 - [ ] SOS no Figma para #DC2626; renomear o arquivo do Figma para "Cruisin".
 - [ ] Reativar `lideranca-agil-estudos` no Supabase quando precisar (está pausado para liberar vaga).
