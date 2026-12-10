@@ -7,25 +7,27 @@ const AXE = fs.readFileSync(path.join(__dirname, '..', 'node_modules/axe-core/ax
 const results = [];
 const shots = path.join(__dirname, 'shots'); fs.mkdirSync(shots, { recursive: true });
 
-async function page(b, vp = { width: 375, height: 812 }) {
-  const ctx = await b.newContext({ viewport: vp, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+async function page(b, vp = { width: 375, height: 812 }, opts = {}) {
+  const ctx = await b.newContext({ viewport: vp, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', ...opts });
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', e => p.errors.push(e.message));
   // falha de rede da API de clima é esperada em alguns testes (o app cai na previsão de exemplo)
-  p.on('console', m => { if (m.type() === 'error' && !(m.location().url || '').includes('open-meteo')) p.errors.push(m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !(m.location().url || '').match(/open-meteo|project-osrm/)) p.errors.push(m.text()); });
   await p.route('**/supabase.min.js', r => r.fulfill({ body: MOCK, contentType: 'text/javascript' }));
   await p.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
   // por padrão a API de clima fica fora do ar: os testes antigos usam a previsão de exemplo, que é determinística
   await p.route('**/api.open-meteo.com/**', r => r.abort());
+  await p.route('**/geocoding-api.open-meteo.com/**', r => r.abort());
+  await p.route('**/router.project-osrm.org/**', r => r.abort());
   await p.route('**/auth/v1/settings', r => r.fulfill({ body: JSON.stringify({ external: { google: false, email: true } }), contentType: 'application/json' }));
   await p.goto('file://' + SITE + '/index.html');
   await p.waitForTimeout(150);
   return p;
 }
-async function test(id, name, fn, b) {
+async function test(id, name, fn, b, opts) {
   let p;
-  try { p = await page(b); await fn(p); if (p.errors.length) throw new Error('Erro no console: ' + p.errors[0]); results.push({ id, name, ok: true }); }
+  try { p = await page(b, undefined, opts); await fn(p); if (p.errors.length) throw new Error('Erro no console: ' + p.errors[0]); results.push({ id, name, ok: true }); }
   catch (e) { results.push({ id, name, ok: false, err: String(e.message || e).split('\n')[0] }); if (p) await p.screenshot({ path: path.join(shots, id + '.png') }).catch(() => {}); }
   finally { if (p) await p.context().close(); }
 }
@@ -36,6 +38,25 @@ const wxMock = (v = {}) => async r => {
   const time = [...Array(18 * 24)].map((_, i) => t0 + i * 3600), fill = x => time.map(() => x);
   const one = { hourly: { time, temperature_2m: fill(v.temp ?? 18), apparent_temperature: fill(v.feel ?? 17), precipitation_probability: fill(v.rain ?? 10), wind_speed_10m: fill(v.wind ?? 12), wind_gusts_10m: fill(v.gust ?? 20), visibility: fill(v.vis ?? 20000) } };
   await r.fulfill({ contentType: 'application/json', body: JSON.stringify(n > 1 ? Array(n).fill(one) : one) });
+};
+// lugares e traçado falsos para as rotas digitadas
+const PLACES = { Curitiba: [-25.43, -49.27, 'Paraná'], 'Florianópolis': [-27.59, -48.55, 'Santa Catarina'], Joinville: [-26.3, -48.85, 'Santa Catarina'] };
+const geoMock = async r => {
+  const q = new URL(r.request().url()).searchParams.get('name').toLowerCase();
+  const results = Object.entries(PLACES).filter(([n]) => n.toLowerCase().startsWith(q)).map(([name, [latitude, longitude, admin1]]) => ({ name, latitude, longitude, admin1, country_code: 'BR', country: 'Brasil' }));
+  await r.fulfill({ contentType: 'application/json', body: JSON.stringify(results.length ? { results } : {}) });
+};
+const osrmMock = (km = 300, min = 250) => async r => {
+  const pairs = new URL(r.request().url()).pathname.split('/').pop().split(';').map(x => x.split(',').map(Number));
+  const coordinates = []; for (let i = 0; i < pairs.length - 1; i++) for (let k = 0; k < 10; k++) { const f = k / 10; coordinates.push([pairs[i][0] + (pairs[i + 1][0] - pairs[i][0]) * f, pairs[i][1] + (pairs[i + 1][1] - pairs[i][1]) * f]); }
+  coordinates.push(pairs[pairs.length - 1]);
+  const legs = pairs.slice(1).map(() => ({ distance: km * 1000 / (pairs.length - 1), duration: min * 60 / (pairs.length - 1) }));
+  await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ distance: km * 1000, duration: min * 60, legs, geometry: { type: 'LineString', coordinates } }] }) });
+};
+const typedRoute = async (p, origin = 'Curitiba', dest = 'Flori') => {
+  await p.click('#openSearch'); if (origin != null) await p.fill('#fOrigin', origin);
+  await p.fill('#fDest', dest); await p.waitForSelector('#places [data-place]', { timeout: 4000 });
+  await p.click('#places [data-place="0"]'); await p.waitForSelector('#rBody:not([hidden])', { timeout: 6000 });
 };
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const txt = (p, s) => p.textContent(s).then(t => (t || '').trim());
@@ -248,13 +269,73 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect(await p.locator('#rTl .pt').count() === 5, 'resultado não apareceu');
   }, b);
 
+  await test('T20', 'Rota digitada: acha o destino, traça a rota e consulta o clima em cada ponto', async p => {
+    let wx = '';
+    await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
+    await p.route('**/router.project-osrm.org/**', osrmMock(300, 250));
+    await p.route('**/api.open-meteo.com/**', async r => { wx = r.request().url(); await wxMock({ rain: 20 })(r); });
+    await p.click('#openSearch'); await p.fill('#fDest', 'Flori');
+    await p.waitForSelector('#places [data-place]', { timeout: 4000 });
+    expect((await txt(p, '#places')).includes('Santa Catarina'), 'lugar sem o estado');
+    await p.fill('#fOrigin', 'Curitiba'); await p.click('#places [data-place="0"]');
+    await p.waitForSelector('#rBody:not([hidden])', { timeout: 6000 });
+    expect((await txt(p, '#rTitle')) === 'Curitiba → Florianópolis', 'título: ' + await txt(p, '#rTitle'));
+    expect((await txt(p, '#rMeta')).includes('300 km') && (await txt(p, '#rMeta')).includes('4h10'), 'distância/tempo errados: ' + await txt(p, '#rMeta'));
+    const n = await p.locator('#rTl .pt').count();
+    expect(n === 7, 'pontos != 7: ' + n);
+    expect((await txt(p, '#rTl .pt:first-child .name')).startsWith('Curitiba') && (await txt(p, '#rTl .pt:last-child .name')).startsWith('Florianópolis'), 'origem/destino fora do lugar');
+    expect((await txt(p, '#rTl')).includes('Na estrada'), 'sem pontos no caminho');
+    expect(wx.split('latitude=')[1].split('&')[0].split(',').length === 7, 'clima não pediu os 7 pontos');
+    expect((await txt(p, '#rNote')).includes('Open-Meteo'), 'sem previsão real');
+  }, b);
+
+  await test('T21', 'Rota digitada: com parada e sem serviço de rotas, usa trajeto aproximado', async p => {
+    await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
+    await p.route('**/router.project-osrm.org/**', r => r.fulfill({ status: 503, body: '' }));
+    await p.click('#openSearch'); await p.click('#addStop');
+    await p.fill('#v-search input[aria-label="Parada"]', 'Joinville');
+    await p.fill('#fOrigin', 'Curitiba'); await p.fill('#fDest', 'Flori');
+    await p.waitForSelector('#places [data-place]', { timeout: 4000 }); await p.click('#places [data-place="0"]');
+    await p.waitForSelector('#rBody:not([hidden])', { timeout: 6000 });
+    expect((await txt(p, '#rTl')).includes('Joinville'), 'parada não entrou na rota');
+    expect((await txt(p, '#rNote')).includes('Trajeto aproximado'), 'sem aviso de trajeto aproximado');
+  }, b);
+
+  await test('T21b', 'Rota digitada: origem desconhecida mostra aviso', async p => {
+    await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
+    await p.click('#openSearch'); await p.fill('#fOrigin', 'Lugar Nenhum'); await p.fill('#fDest', 'Flori');
+    await p.waitForSelector('#places [data-place]', { timeout: 4000 }); await p.click('#places [data-place="0"]');
+    await p.waitForSelector('#places [role=alert]', { timeout: 4000 });
+    expect((await txt(p, '#places [role=alert]')).includes('Lugar Nenhum'), 'aviso sem o nome da origem');
+  }, b);
+
+  await test('T22', 'Rota digitada: usa a localização do aparelho como origem', async p => {
+    await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
+    let osrm = ''; await p.route('**/router.project-osrm.org/**', async r => { osrm = r.request().url(); await osrmMock(120, 100)(r); });
+    await typedRoute(p, null, 'Flori');
+    expect(osrm.includes('-49.20000,-25.40000;'), 'não usou a posição do GPS: ' + osrm);
+    expect((await txt(p, '#rTitle')) === 'Minha localização → Florianópolis', 'título errado');
+  }, b, { permissions: ['geolocation'], geolocation: { latitude: -25.4, longitude: -49.2 } });
+
+  await test('T23', 'Logado: rota digitada salva e reabre com os mesmos pontos', async p => {
+    await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
+    await p.route('**/router.project-osrm.org/**', osrmMock(300, 250));
+    await login(p); await typedRoute(p);
+    await p.click('#saveRoute'); await p.waitForFunction(() => document.querySelector('#saveRoute').textContent.includes('salvo'));
+    expect(await p.evaluate(() => __db.routes[0].stops.length) === 7, 'pontos não foram salvos');
+    await p.click('#v-result [data-home]'); await p.click('#myRoutes [data-saved]');
+    await p.waitForSelector('#rBody:not([hidden])', { timeout: 6000 });
+    expect((await txt(p, '#rTitle')) === 'Curitiba → Florianópolis', 'reabriu rota errada: ' + await txt(p, '#rTitle'));
+    expect(await p.locator('#rTl .pt').count() === 7, 'reabriu com outros pontos');
+  }, b);
+
   for (const [id, label, prep] of [['T17a', 'home', async () => {}], ['T17b', 'resultado', async p => openRoute(p)], ['T17c', 'folha de login', async p => p.click('#acctBtn')]]) {
     await test(id, `Acessibilidade (axe, sérias e críticas): ${label}`, async p => {
       await prep(p);
       await p.addScriptTag({ content: AXE });
       const r = await p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`));
       expect(!r.length, r.join(' | '));
-    }, b);
+    }, b, { reducedMotion: 'reduce' }); // sem a animação de entrada da folha, que deixava o contraste instável
   }
 
   await b.close();

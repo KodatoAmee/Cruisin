@@ -157,8 +157,11 @@ function renderMyRoutes() {
 myWrap.addEventListener('click', e => {
   const b = e.target.closest('[data-saved]'); if (!b) return;
   const r = myRoutes.find(x => x.id === b.dataset.saved);
-  const key = Object.keys(ROUTES).find(k => ROUTES[k].sub === r.title || ROUTES[k].t === `${r.origin} → ${r.destination}`) || 'rastro';
-  const fake = document.createElement('button'); fake.dataset.route = key; fake.hidden = true; document.body.append(fake); fake.click(); fake.remove();
+  // rota digitada: os pontos (com coordenadas) ficam em stops; as prontas são achadas pelo nome
+  const pts = Array.isArray(r.stops) && r.stops.length >= 2 && r.stops.every(p => isFinite(p.lat) && isFinite(p.lon)) ? r.stops : null;
+  const key = pts ? addRoute({ t: `${r.origin} → ${r.destination}`, km: +r.distance_km, min: r.duration_min, pts: pts.map(p => [p.name, p.km, 0, p.lat, p.lon]) })
+    : Object.keys(ROUTES).find(k => ROUTES[k].sub === r.title || ROUTES[k].t === `${r.origin} → ${r.destination}`) || 'rastro';
+  openRouteKey(key);
 });
 
 const saveBtn = document.createElement('button');
@@ -170,7 +173,7 @@ saveBtn.onclick = async () => {
   const [origin, destination] = r.t.split(' → ');
   const dep = new Date(Date.now() + WHEN[state.when].h * 3600e3); dep.setHours(Math.floor(state.dep / 60), state.dep % 60, 0, 0);
   saveBtn.disabled = true; saveBtn.textContent = 'Salvando…';
-  const { data: route, error } = await sb.from('routes').insert({ user_id: me.id, title: r.sub || r.t, origin, destination, distance_km: r.km, duration_min: r.min, departure_at: dep.toISOString() }).select().single();
+  const { data: route, error } = await sb.from('routes').insert({ user_id: me.id, title: r.sub || r.t, origin, destination, stops: r.custom ? r.pts.map(p => ({ name: p[0], km: p[1], lat: p[3], lon: p[4] })) : [], distance_km: r.km, duration_min: r.min, departure_at: dep.toISOString() }).select().single();
   if (error) { saveBtn.textContent = 'Não foi possível salvar'; saveBtn.disabled = false; return; }
   await sb.from('route_forecasts').insert({ route_id: route.id, user_id: me.id, departure_at: dep.toISOString(), risk_max: worst, confidence: WHEN[state.when].h <= 48 ? 'alta' : WHEN[state.when].h <= 120 ? 'media' : 'exploratoria', summary: $('#rText').textContent, points: f.map(x => ({ name: x.name, km: x.km, at: hm(x.at), temp: Math.round(x.temp), rain: x.rain, wind: x.wind, risk: x.risk })) });
   saveBtn.textContent = '★ Roteiro salvo'; loadRoutes();
