@@ -110,6 +110,126 @@
   "ok": true
  },
  {
+  "id": "T20",
+  "name": "Garagem: pede login, cadastra a primeira moto e mostra na home",
+  "ok": true
+ },
+ {
+  "id": "T21",
+  "name": "Abastecimento: 2 de 3 calcula o terceiro e o km/L sai do tanque cheio a tanque cheio",
+  "ok": true
+ },
+ {
+  "id": "T22",
+  "name": "Validação explica, sugere a correção e permite salvar assim mesmo",
+  "ok": true
+ },
+ {
+  "id": "T23",
+  "name": "Manutenção com itens soma o total e agenda o próximo lembrete",
+  "ok": true
+ },
+ {
+  "id": "T24",
+  "name": "Despesa parcelada vira parcelas mensais",
+  "ok": true
+ },
+ {
+  "id": "T25",
+  "name": "Lembrete por data: vencido aparece no topo do histórico e \"Feito\" reagenda",
+  "ok": true
+ },
+ {
+  "id": "T26",
+  "name": "Importar CSV: prévia, marca erros, não duplica e alimenta o painel",
+  "ok": true
+ },
+ {
+  "id": "T27",
+  "name": "Exportar CSV baixa o histórico",
+  "ok": true
+ },
+ {
+  "id": "T30",
+  "name": "Checklist pré-viagem: exige marcar tudo, anota o que precisa de atenção e guarda o resultado",
+  "ok": true
+ },
+ {
+  "id": "T31",
+  "name": "Rolê com GPS: grava trajeto, distância e tempo; abastecimento no rolê entra no custo da viagem",
+  "ok": true
+ },
+ {
+  "id": "T32",
+  "name": "Rota da previsão vira rolê com o roteiro já ligado",
+  "ok": true
+ },
+ {
+  "id": "T33",
+  "name": "Comboio: começar rolê com o grupo compartilha a posição",
+  "ok": true
+ },
+ {
+  "id": "T40",
+  "name": "Receitas: moto de trabalho registra receita e o painel mostra saldo",
+  "ok": true
+ },
+ {
+  "id": "T41",
+  "name": "Recarga elétrica: kWh, limite da bateria e km/kWh separados do km/L",
+  "ok": true
+ },
+ {
+  "id": "T42",
+  "name": "Vários combustíveis: soma litros e total, preço médio e guarda cada parte",
+  "ok": true
+ },
+ {
+  "id": "T43",
+  "name": "Frota: convite por código, motorista registra, dono vê por motorista e a visão da frota",
+  "ok": true
+ },
+ {
+  "id": "T17i",
+  "name": "Acessibilidade (axe, sérias e críticas): recarga elétrica",
+  "ok": true
+ },
+ {
+  "id": "T17j",
+  "name": "Acessibilidade (axe, sérias e críticas): vários combustíveis",
+  "ok": true
+ },
+ {
+  "id": "T17k",
+  "name": "Acessibilidade (axe, sérias e críticas): editar moto com motoristas",
+  "ok": true
+ },
+ {
+  "id": "T17g",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: rolês",
+  "ok": true
+ },
+ {
+  "id": "T17h",
+  "name": "Acessibilidade (axe, sérias e críticas): checklist pré-viagem",
+  "ok": true
+ },
+ {
+  "id": "T17d",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: histórico",
+  "ok": true
+ },
+ {
+  "id": "T17e",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: painel",
+  "ok": true
+ },
+ {
+  "id": "T17f",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: abastecimento com alerta",
+  "ok": true
+ },
+ {
   "id": "T18",
   "name": "Previsão real: usa os dados do Open-Meteo em cada ponto da rota",
   "ok": true

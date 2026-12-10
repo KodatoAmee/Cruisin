@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "serve web -l 5173",
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node qa/run.js dist",
-    "serve": "serve dist -l 4173"
+    "test": "node --test qa/*.test.js && npm run build && node qa/run.js dist",
+    "serve": "serve dist -l 4173",
+    "demo": "npm run build && node qa/demo.js"
   },
   "devDependencies": {
     "axe-core": "^4.10.0",
