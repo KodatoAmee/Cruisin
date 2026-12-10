@@ -12,9 +12,12 @@ async function page(b, vp = { width: 375, height: 812 }) {
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', e => p.errors.push(e.message));
-  p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text()); });
+  // falha de rede da API de clima é esperada em alguns testes (o app cai na previsão de exemplo)
+  p.on('console', m => { if (m.type() === 'error' && !(m.location().url || '').includes('open-meteo')) p.errors.push(m.text()); });
   await p.route('**/supabase.min.js', r => r.fulfill({ body: MOCK, contentType: 'text/javascript' }));
   await p.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+  // por padrão a API de clima fica fora do ar: os testes antigos usam a previsão de exemplo, que é determinística
+  await p.route('**/api.open-meteo.com/**', r => r.abort());
   await p.route('**/auth/v1/settings', r => r.fulfill({ body: JSON.stringify({ external: { google: false, email: true } }), contentType: 'application/json' }));
   await p.goto('file://' + SITE + '/index.html');
   await p.waitForTimeout(150);
@@ -26,6 +29,14 @@ async function test(id, name, fn, b) {
   catch (e) { results.push({ id, name, ok: false, err: String(e.message || e).split('\n')[0] }); if (p) await p.screenshot({ path: path.join(shots, id + '.png') }).catch(() => {}); }
   finally { if (p) await p.context().close(); }
 }
+// resposta falsa do Open-Meteo: 16 dias de horas para cada coordenada pedida, com os valores passados
+const wxMock = (v = {}) => async r => {
+  const u = new URL(r.request().url()); const n = u.searchParams.get('latitude').split(',').length;
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const t0 = Math.floor(d0.getTime() / 1000) - 86400;
+  const time = [...Array(18 * 24)].map((_, i) => t0 + i * 3600), fill = x => time.map(() => x);
+  const one = { hourly: { time, temperature_2m: fill(v.temp ?? 18), apparent_temperature: fill(v.feel ?? 17), precipitation_probability: fill(v.rain ?? 10), wind_speed_10m: fill(v.wind ?? 12), wind_gusts_10m: fill(v.gust ?? 20), visibility: fill(v.vis ?? 20000) } };
+  await r.fulfill({ contentType: 'application/json', body: JSON.stringify(n > 1 ? Array(n).fill(one) : one) });
+};
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const txt = (p, s) => p.textContent(s).then(t => (t || '').replace(/\u00a0/g, ' ').trim());
 const openRoute = async (p, k = 'rastro') => { await p.click(`#classics [data-route="${k}"]`); await p.waitForSelector('#rBody:not([hidden])', { timeout: 4000 }); };
@@ -408,6 +419,35 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
       expect(!r.length, r.join(' | '));
     }, b);
   }
+
+  await test('T18', 'Previsão real: usa os dados do Open-Meteo em cada ponto da rota', async p => {
+    let url = '';
+    await p.route('**/api.open-meteo.com/**', async r => { url = r.request().url(); await wxMock({ rain: 90, temp: 14, feel: 6, wind: 30, gust: 40 })(r); });
+    await openRoute(p);
+    expect(url.includes('latitude=-28.393,') && url.split('latitude=')[1].split('&')[0].split(',').length === 5, 'não pediu as 5 coordenadas: ' + url);
+    expect(url.includes('forecast_days=16'), 'não pediu 16 dias');
+    expect((await txt(p, '#rNote')).includes('Open-Meteo'), 'nota sem a fonte Open-Meteo');
+    expect((await txt(p, '#rStats')).includes('90%'), 'chuva do Open-Meteo não apareceu');
+    expect((await txt(p, '#rTl')).includes('14°') && (await txt(p, '#rTl')).includes('30 km/h'), 'temperatura e vento do Open-Meteo não apareceram');
+    expect((await txt(p, '#rLvl')).toLowerCase().includes('crítico'), 'risco deveria ser crítico com 90% de chuva e frio');
+    await p.addScriptTag({ content: AXE });
+    const ax = await p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => v.id));
+    expect(!ax.length, 'acessibilidade com previsão real: ' + ax.join(', '));
+    await p.screenshot({ path: path.join(shots, 'T18-previsao-real.png'), fullPage: true });
+  }, b);
+
+  await test('T18b', 'Previsão real: neblina vira alerta no ponto a ponto', async p => {
+    await p.route('**/api.open-meteo.com/**', wxMock({ rain: 5, wind: 10, gust: 12, vis: 400, feel: 15 }));
+    await openRoute(p, 'graciosa');
+    expect((await txt(p, '#rTl')).includes('Neblina'), 'neblina sem alerta');
+  }, b);
+
+  await test('T19', 'Sem resposta da API de clima, mostra a previsão de exemplo com aviso', async p => {
+    await p.route('**/api.open-meteo.com/**', r => r.fulfill({ status: 500, body: 'erro' }));
+    await openRoute(p);
+    expect((await txt(p, '#rNote')).includes('Não deu para buscar'), 'sem aviso de falha');
+    expect(await p.locator('#rTl .pt').count() === 5, 'resultado não apareceu');
+  }, b);
 
   for (const [id, label, prep] of [['T17a', 'home', async () => {}], ['T17b', 'resultado', async p => openRoute(p)], ['T17c', 'folha de login', async p => p.click('#acctBtn')]]) {
     await test(id, `Acessibilidade (axe, sérias e críticas): ${label}`, async p => {
