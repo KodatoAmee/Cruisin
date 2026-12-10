@@ -569,7 +569,7 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect(await p.locator('#rTl .pt').count() === 5, 'resultado não apareceu');
   }, b);
 
-  await test('T20', 'Rota digitada: acha o destino, traça a rota e consulta o clima em cada ponto', async p => {
+  await test('T50', 'Rota digitada: acha o destino, traça a rota e consulta o clima em cada ponto', async p => {
     let wx = '';
     await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
     await p.route('**/router.project-osrm.org/**', osrmMock(300, 250));
@@ -589,7 +589,7 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect((await txt(p, '#rNote')).includes('Open-Meteo'), 'sem previsão real');
   }, b);
 
-  await test('T21', 'Rota digitada: com parada e sem serviço de rotas, usa trajeto aproximado', async p => {
+  await test('T51', 'Rota digitada: com parada e sem serviço de rotas, usa trajeto aproximado', async p => {
     await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
     await p.route('**/router.project-osrm.org/**', r => r.fulfill({ status: 503, body: '' }));
     await p.click('#openSearch'); await p.click('#addStop');
@@ -597,11 +597,12 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     await p.fill('#fOrigin', 'Curitiba'); await p.fill('#fDest', 'Flori');
     await p.waitForSelector('#places [data-place]', { timeout: 4000 }); await p.click('#places [data-place="0"]');
     await p.waitForSelector('#rBody:not([hidden])', { timeout: 6000 });
+    await p.waitForFunction(() => document.querySelector('#rTl').textContent.includes('Joinville'), null, { timeout: 4000 }).catch(() => {});
     expect((await txt(p, '#rTl')).includes('Joinville'), 'parada não entrou na rota');
     expect((await txt(p, '#rNote')).includes('Trajeto aproximado'), 'sem aviso de trajeto aproximado');
   }, b);
 
-  await test('T21b', 'Rota digitada: origem desconhecida mostra aviso', async p => {
+  await test('T51b', 'Rota digitada: origem desconhecida mostra aviso', async p => {
     await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
     await p.click('#openSearch'); await p.fill('#fOrigin', 'Lugar Nenhum'); await p.fill('#fDest', 'Flori');
     await p.waitForSelector('#places [data-place]', { timeout: 4000 }); await p.click('#places [data-place="0"]');
@@ -609,7 +610,7 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect((await txt(p, '#places [role=alert]')).includes('Lugar Nenhum'), 'aviso sem o nome da origem');
   }, b);
 
-  await test('T22', 'Rota digitada: usa a localização do aparelho como origem', async p => {
+  await test('T52', 'Rota digitada: usa a localização do aparelho como origem', async p => {
     await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
     let osrm = ''; await p.route('**/router.project-osrm.org/**', async r => { osrm = r.request().url(); await osrmMock(120, 100)(r); });
     await typedRoute(p, null, 'Flori');
@@ -617,7 +618,7 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect((await txt(p, '#rTitle')) === 'Minha localização → Florianópolis', 'título errado');
   }, b, { permissions: ['geolocation'], geolocation: { latitude: -25.4, longitude: -49.2 } });
 
-  await test('T23', 'Logado: rota digitada salva e reabre com os mesmos pontos', async p => {
+  await test('T53', 'Logado: rota digitada salva e reabre com os mesmos pontos', async p => {
     await p.route('**/geocoding-api.open-meteo.com/**', geoMock);
     await p.route('**/router.project-osrm.org/**', osrmMock(300, 250));
     await login(p); await typedRoute(p);

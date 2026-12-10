@@ -245,27 +245,27 @@
   "ok": true
  },
  {
-  "id": "T20",
+  "id": "T50",
   "name": "Rota digitada: acha o destino, traça a rota e consulta o clima em cada ponto",
   "ok": true
  },
  {
-  "id": "T21",
+  "id": "T51",
   "name": "Rota digitada: com parada e sem serviço de rotas, usa trajeto aproximado",
   "ok": true
  },
  {
-  "id": "T21b",
+  "id": "T51b",
   "name": "Rota digitada: origem desconhecida mostra aviso",
   "ok": true
  },
  {
-  "id": "T22",
+  "id": "T52",
   "name": "Rota digitada: usa a localização do aparelho como origem",
   "ok": true
  },
  {
-  "id": "T23",
+  "id": "T53",
   "name": "Logado: rota digitada salva e reabre com os mesmos pontos",
   "ok": true
  },
