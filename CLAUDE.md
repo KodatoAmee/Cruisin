@@ -11,7 +11,7 @@ A previsão vem do **Open-Meteo** (sem chave, até 16 dias), consultada no naveg
 - `web/index.html`: marcação, CSS base e JS principal (previsão Open-Meteo com cache de 30 min e simulação de reserva, telas home/busca/resultado, folhas, estados).
 - `web/app.js`: camada de dados Supabase (login, preferências, roteiros, rotas clássicas, contatos SOS, comboio com chat em tempo real).
 - `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia o app.js). É o `dist/` que vai para a Vercel.
-- `qa/run.js` + `qa/mock-supabase.js`: 28 testes Playwright com Supabase e Open-Meteo simulados e checagem axe. Por padrão a API de clima é bloqueada nos testes, então eles usam a previsão de exemplo, que é determinística.
+- `qa/run.js` + `qa/mock-supabase.js`: 31 testes Playwright com Supabase e Open-Meteo simulados e checagem axe. Por padrão a API de clima é bloqueada nos testes, então eles usam a previsão de exemplo, que é determinística.
 - `supabase/migrations/*.sql` + `supabase/seed.sql`: esquema aplicado no projeto remoto (RLS em todas as tabelas).
 - `docs/`: imagens do redesign e a memória do projeto.
 
@@ -21,7 +21,7 @@ npm install
 npx playwright install chromium
 npm run dev        # servidor local de web/ em http://localhost:5173
 npm run build      # web/ -> dist/
-npm test           # build + 28 testes de interface (esperado: 28/28)
+npm test           # build + 31 testes de interface (esperado: 31/31)
 npm run serve      # serve dist/ em http://localhost:4173
 ```
 
@@ -31,7 +31,7 @@ npm run serve      # serve dist/ em http://localhost:4173
   - Tabelas: profiles, preferences, sos_contacts, routes, route_forecasts, classic_routes, convoys, convoy_members, messages, admins.
   - Helpers `security definer` ficam no schema `private` (`private.is_convoy_member`, `private.is_admin`). RPC pública: `join_convoy(code)`, só para logados.
   - Realtime ligado em messages e convoy_members.
-  - Auth: e-mail e senha com confirmação por e-mail. Google **desligado** por enquanto.
+  - Auth: e-mail e senha com confirmação por e-mail. Na tela de login também há Google, Facebook (OAuth) e WhatsApp (código por telefone, `signInWithOtp` com `channel: 'whatsapp'`, só funciona com Twilio ou Twilio Verify). O app lê `/auth/v1/settings` e, se o provedor estiver desligado no painel, mostra o aviso "ainda não está ativo". Os três estão **desligados** até o Koda configurar (ver `docs/login-social.md`).
   - Em 26/11/2026 o projeto estava **pausado (INACTIVE)**; precisa ser restaurado no painel antes de usar. O plano gratuito permite 2 projetos ativos.
 - **Figma:** arquivo "Cruisin’ — Redesign" (key `wanuAubvej7y1ZCghujVWi`), time "A equipe de Mario Kodato". Páginas Fundamentos (25 variáveis, 10 estilos de texto), Componentes, Telas (8).
 - **Obsidian:** cofre Locke, `UX-UI/Cruisin.md` (histórico) e `UX-UI/Cruisin-memory.md`.
@@ -46,7 +46,7 @@ O visual vem do **KoDS** (Koda Design System), artefato "KoDS" na conta claude.a
 - O 4º nível de risco ("alto") não existe no KoDS: `--high` é misturado de `warning` e `danger`.
 - Público: Public Sans na interface, Bodoni Moda só nos títulos editoriais (`.disp`). A voz e os logotipos do Good Casting que estão no KoDS não valem para o Cruisin’.
 
-**Atualizar a partir do KoDS:** ler o artefato (`list_files` e `read_file` de `project/tokens.json` e `project/README.md`); se a versão ou o sha256 mudou em relação a `kods/source.json`, gravar o novo `kods/tokens.json`, atualizar `kods/source.json`, rodar `npm test` (28/28), revisar `web/theme.css` se o README trouxer regra nova, e abrir PR. Uma rotina agendada faz essa checagem todo dia.
+**Atualizar a partir do KoDS:** ler o artefato (`list_files` e `read_file` de `project/tokens.json` e `project/README.md`); se a versão ou o sha256 mudou em relação a `kods/source.json`, gravar o novo `kods/tokens.json`, atualizar `kods/source.json`, rodar `npm test` (31/31), revisar `web/theme.css` se o README trouxer regra nova, e abrir PR. Uma rotina agendada faz essa checagem todo dia.
 
 ## Regras de segurança
 - Nunca gravar a chave `service_role` do Supabase nem qualquer segredo em arquivos do repositório.
@@ -58,6 +58,7 @@ O visual vem do **KoDS** (Koda Design System), artefato "KoDS" na conta claude.a
 
 ## Pendências
 - [ ] Restaurar o projeto Supabase `cruisin` (está pausado).
+- [ ] Login com Facebook e WhatsApp: ver `docs/login-social.md` e aplicar a migração `20261211160000_social_login_profile_name.sql`.
 - [ ] Login com Google: (1) Supabase → URL Configuration: Site URL `https://cruisin-koda-pro.vercel.app` e Redirect `https://cruisin-koda-pro.vercel.app/**`; (2) Google Cloud (marioluiskodato@gmail.com): projeto "Cruisin", tela de consentimento externa, cliente OAuth Web com redirect `https://geutbqxrvjuosyqxywhp.supabase.co/auth/v1/callback`; (3) Supabase → Providers → Google: colar ID e chave secreta.
 - [ ] Promover a conta de admin quando existir.
 - [x] Ligar API de previsão do tempo real (Open-Meteo). Uso gratuito só não comercial: se o Cruisin’ for comercial, precisa do plano pago com chave.
