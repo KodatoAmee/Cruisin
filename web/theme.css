@@ -1,0 +1,112 @@
+/* Cruisin’ sobre o KoDS.
+   Esta folha vem depois do <style> do index.html: ela troca as variáveis antigas do app
+   pelos tokens semânticos do KoDS (web/kods.css) e ajusta os componentes às regras do KoDS.
+   Não escreva cor solta aqui: use só var(--kods-*). Quando o KoDS muda, basta rodar
+   npm run kods (ou o build), que regenera web/kods.css. */
+
+:root{
+  color-scheme:light dark;
+  /* camada de compatibilidade: nomes antigos do Cruisin’ -> tokens KoDS */
+  --bg:var(--kods-canvas);
+  --surface:var(--kods-surface);
+  --surface-2:var(--kods-muted);
+  --line:var(--kods-line-subtle);
+  --text:var(--kods-content);
+  --muted:var(--kods-content-mid);
+  --faint:var(--kods-content-low);
+  --accent:var(--kods-brand);
+  --accent-text:var(--kods-brand-text);
+  --accent-ink:var(--kods-on-brand);
+  --accent-soft:var(--kods-brand-soft);
+  --ok:var(--kods-success);--ok-text:var(--kods-success-text);
+  --warn:var(--kods-warning);--warn-text:var(--kods-warning-text);
+  /* "alto" é o 3º de 4 níveis de risco da pista; o KoDS não tem laranja, então o nível
+     fica entre atenção e erro, misturado a partir dos dois tokens. */
+  --high:color-mix(in srgb,var(--kods-warning) 45%,var(--kods-danger));
+  --high-text:var(--kods-danger-text);
+  --crit:var(--kods-danger);--crit-text:var(--kods-danger-text);
+  --sos:var(--kods-danger);
+  --info:var(--kods-info);
+  --scrim:var(--kods-overlay);
+  --f-display:var(--kods-font-display);
+  --f-body:var(--kods-font-sans);
+}
+
+body{background:var(--kods-canvas);color:var(--kods-content);font:var(--kods-type-body);font-size:15px}
+.app{background:var(--kods-base)}
+@media (min-width:600px){.app{border-color:var(--kods-line-subtle)}}
+
+/* foco e links */
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--kods-brand-text);outline-offset:2px;border-radius:var(--kods-radius-xs)}
+a{color:var(--kods-brand-text);text-decoration-color:currentColor}
+a:hover{text-decoration-thickness:2px}
+
+/* tipografia: Bodoni Moda só nos títulos editoriais, Public Sans no resto */
+.disp{font-family:var(--kods-font-display);font-stretch:normal;font-weight:500;letter-spacing:0}
+.hello h1{font-weight:500}
+.rh h2{font-weight:500}
+.label{font:var(--kods-type-label);font-weight:500;letter-spacing:0;text-transform:none;color:var(--kods-content-low);padding-block:24px 8px}
+.brand{font:600 18px var(--kods-font-sans);font-stretch:normal}
+.brand i{background:var(--kods-brand);color:var(--kods-on-brand);border-radius:var(--kods-radius-full);font:600 13px var(--kods-font-sans)}
+.unit{border-color:var(--kods-line-subtle)}
+
+/* botões: primário em inverse, secundário com contorno em line */
+.btn{height:var(--kods-size-control-m);border-radius:var(--kods-radius-control);background:var(--kods-inverse);color:var(--kods-on-inverse);font:var(--kods-type-action)}
+.btn:hover{background:var(--kods-inverse-hover)}
+.btn:focus-visible{outline-color:var(--kods-brand-text)}
+.btn.ghost{background:transparent;color:var(--kods-content);border:1px solid var(--kods-line)}
+.btn.ghost:hover{background:var(--kods-brand-soft)}
+@media (prefers-reduced-motion:no-preference){.btn,.chip,.opt,.tool,.row .bubble{transition:background-color 200ms ease-in-out,border-color 200ms ease-in-out}}
+
+/* chips e opções */
+.chip{background:var(--kods-muted);border-color:transparent;color:var(--kods-content-mid);font:500 13px var(--kods-font-sans)}
+.chip.on{background:var(--kods-brand-soft);border-color:var(--kods-brand-text);color:var(--kods-brand-text)}
+.opt{background:var(--kods-surface);border-color:var(--kods-line-subtle);border-radius:var(--kods-radius-control);font-weight:500}
+.opt.on{border-color:var(--kods-brand-text);color:var(--kods-brand-text)}
+
+/* busca e campos: só a linha inferior, foco em 2px */
+.search{background:var(--kods-surface);border:1px solid var(--kods-line-subtle);border-radius:var(--kods-radius-control);font:400 17px var(--kods-font-sans);color:var(--kods-content-low);box-shadow:var(--kods-shadow-card)}
+.search .ic{color:var(--kods-brand-text)}
+.field{background:transparent;border:0;border-bottom:1px solid var(--kods-line-field);border-radius:0;height:var(--kods-size-control-touch);padding:0 2px;font:var(--kods-type-body);font-size:15px;color:var(--kods-content)}
+.field:hover:not(:focus){border-bottom-color:var(--kods-brand)}
+.field:focus-visible{outline:0;border-bottom:2px solid var(--kods-line);border-radius:0}
+.field::placeholder{color:var(--kods-content-low)}
+.add{color:var(--kods-brand-text);font-weight:500}
+.stops .rail em{background:var(--kods-brand);border-radius:var(--kods-radius-xs)}
+
+/* linhas, ferramentas e cartões */
+.duo{border-color:var(--kods-line-subtle)}
+.row .bubble{background:var(--kods-muted);border-radius:var(--kods-radius-control)}
+.row:hover .bubble{background:var(--kods-brand-soft)}
+.tools{gap:var(--kods-space-3)}
+.tool{background:var(--kods-surface);border-color:var(--kods-line-subtle);border-radius:var(--kods-radius-md);box-shadow:var(--kods-shadow-card)}
+.tool .ic{color:var(--kods-brand-text)}
+.tool b{font-weight:600}
+.tool:hover{border-color:var(--kods-brand-text)}
+.verdict,.sim{border-radius:var(--kods-radius-md);border-color:var(--kods-line-subtle);box-shadow:var(--kods-shadow-card)}
+.verdict p{color:var(--kods-content-mid)}
+.stats{border-radius:var(--kods-radius-md);border-color:var(--kods-line-subtle)}
+.stats b,.sim .hd b{font-family:var(--kods-font-sans);font-stretch:normal;font-weight:600}
+.mapcard{background:var(--kods-muted);border-color:var(--kods-line-subtle);border-radius:var(--kods-radius-md)}
+.tag{border-radius:var(--kods-radius-sm);font-weight:500}
+.bars button{border-radius:var(--kods-radius-xs)}
+.bars button.sel{outline-color:var(--kods-content)}
+.pt .rail .dot{box-shadow:0 0 0 3px var(--kods-base)}
+
+/* estados */
+.sk{background:var(--kods-muted);border-radius:var(--kods-radius-md)}
+@media (prefers-reduced-motion:no-preference){.sk{animation-duration:1600ms}}
+.empty b{font:var(--kods-type-title);font-stretch:normal}
+
+/* folhas */
+.sheet{background:var(--kods-surface);border-top:0;border-radius:var(--kods-radius-lg) var(--kods-radius-lg) 0 0;box-shadow:var(--kods-shadow-overlay);z-index:var(--kods-z-overlay)}
+.scrim{z-index:calc(var(--kods-z-overlay) - 1)}
+.grab{background:var(--kods-line-subtle)}
+.sheet h3{font:var(--kods-type-title);font-size:20px;font-stretch:normal}
+.sosnum{background:var(--kods-muted);border-radius:var(--kods-radius-control)}
+.sosnum b{font:600 24px var(--kods-font-sans)}
+
+/* SOS: preenchimento danger com texto branco, sem sombra colorida */
+.sos{background:color-mix(in srgb,var(--kods-danger) 86%,#000);color:var(--kods-on-brand);box-shadow:var(--kods-shadow-overlay);font:var(--kods-type-action);font-weight:600;z-index:var(--kods-z-sticky)}
+/* folha sobe em 300ms (painéis), só com movimento: sem esmaecer o texto */
+@media (prefers-reduced-motion:no-preference){.sheet{animation:kods-up 300ms ease-in-out}@keyframes kods-up{from{transform:translate(-50%,24px)}}}

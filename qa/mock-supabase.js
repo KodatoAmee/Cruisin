@@ -68,6 +68,13 @@
       },
       async signUp({ email }) { if (email === 'existe@teste.local') return { data: {}, error: { message: 'User already registered' } }; return { data: { session: null, user: { email } }, error: null }; },
       async signInWithOAuth() { return { data: {}, error: { message: 'Unsupported provider: provider is not enabled' } }; },
+      async signInWithOtp({ phone, options }) { window.__otp = { phone, channel: options?.channel }; return { data: { user: null, session: null }, error: null }; },
+      async verifyOtp({ phone, token }) {
+        if (token !== '123456') return { data: {}, error: { message: 'Token has expired or is invalid' } };
+        user = { id: 'u-2', phone: phone.replace('+', ''), email: '', user_metadata: {} };
+        db.profiles.push({ id: user.id, display_name: null }); db.preferences.push({ user_id: user.id, units: 'metric' });
+        setTimeout(() => authCb('SIGNED_IN', { user })); return { data: { session: { user } }, error: null };
+      },
       async resend({ email }) { window.__resent = email; return { data: {}, error: null }; },
       async signOut() { user = null; setTimeout(() => authCb('SIGNED_OUT', null)); return { error: null }; }
     }
