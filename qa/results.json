@@ -125,6 +125,61 @@
   "ok": true
  },
  {
+  "id": "T20",
+  "name": "Garagem: pede login, cadastra a primeira moto e mostra na home",
+  "ok": true
+ },
+ {
+  "id": "T21",
+  "name": "Abastecimento: 2 de 3 calcula o terceiro e o km/L sai do tanque cheio a tanque cheio",
+  "ok": true
+ },
+ {
+  "id": "T22",
+  "name": "Validação explica, sugere a correção e permite salvar assim mesmo",
+  "ok": true
+ },
+ {
+  "id": "T23",
+  "name": "Manutenção com itens soma o total e agenda o próximo lembrete",
+  "ok": true
+ },
+ {
+  "id": "T24",
+  "name": "Despesa parcelada vira parcelas mensais",
+  "ok": true
+ },
+ {
+  "id": "T25",
+  "name": "Lembrete por data: vencido aparece no topo do histórico e \"Feito\" reagenda",
+  "ok": true
+ },
+ {
+  "id": "T26",
+  "name": "Importar CSV: prévia, marca erros, não duplica e alimenta o painel",
+  "ok": true
+ },
+ {
+  "id": "T27",
+  "name": "Exportar CSV baixa o histórico",
+  "ok": true
+ },
+ {
+  "id": "T17d",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: histórico",
+  "ok": true
+ },
+ {
+  "id": "T17e",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: painel",
+  "ok": true
+ },
+ {
+  "id": "T17f",
+  "name": "Acessibilidade (axe, sérias e críticas): garagem: abastecimento com alerta",
+  "ok": true
+ },
+ {
   "id": "T18",
   "name": "Previsão real: usa os dados do Open-Meteo em cada ponto da rota",
   "ok": true

@@ -38,12 +38,12 @@ const wxMock = (v = {}) => async r => {
   await r.fulfill({ contentType: 'application/json', body: JSON.stringify(n > 1 ? Array(n).fill(one) : one) });
 };
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
-const txt = (p, s) => p.textContent(s).then(t => (t || '').trim());
+const txt = (p, s) => p.textContent(s).then(t => (t || '').replace(/\u00a0/g, ' ').trim());
 const openRoute = async (p, k = 'rastro') => { await p.click(`#classics [data-route="${k}"]`); await p.waitForSelector('#rBody:not([hidden])', { timeout: 4000 }); };
 const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'piloto@teste.local'); await p.fill('#aPass', 'teste123'); await p.click('#authForm button[type=submit]'); await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'P'); };
 
 (async () => {
-  const b = await chromium.launch(require('fs').existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : require('fs').existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
 
   await test('T01', 'Home carrega marca, 4 rotas clássicas e 6 ferramentas', async p => {
     expect((await txt(p, '.brand')).includes('Cruisin’'), 'marca ausente');
@@ -255,6 +255,138 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'Entrar');
     expect(await p.locator('#myRoutes [data-saved]').count() === 0, 'roteiros continuam visíveis');
   }, b);
+
+  /* ---------- garagem ---------- */
+  const garage = async (p, nick = 'Interceptor', tank = '13,7') => {
+    await login(p); await p.click('#garageRow');
+    await p.waitForSelector('#bNick'); await p.fill('#bNick', nick); await p.fill('#bTank', tank); await p.fill('#bOdo', '1000');
+    await p.click('#fForm button[type=submit]'); await p.waitForFunction(n => document.querySelector('#gHead h2')?.textContent === n, nick);
+  };
+  const fuel = async (p, { when, odo, price = '', lit = '', tot = '', full = true }, confirmTwice = false) => {
+    await p.click('[data-add="fuel"]'); await p.waitForSelector('#fPrice');
+    await p.fill('#fWhen', when); await p.fill('#fOdo', String(odo));
+    if (price) await p.fill('#fPrice', price); if (lit) await p.fill('#fLit', lit); if (tot) await p.fill('#fTot', tot);
+    if (!full) await p.uncheck('#fFull');
+    await p.click('#fSave'); if (confirmTwice) { await p.waitForSelector('#fFlags .flag'); await p.click('#fSave'); }
+    await p.waitForSelector('#sheet', { state: 'hidden' });
+  };
+
+  await test('T20', 'Garagem: pede login, cadastra a primeira moto e mostra na home', async p => {
+    await p.click('#garageRow');
+    expect((await txt(p, '#sheet h3')).includes('Entrar'), 'não pediu login');
+    await p.keyboard.press('Escape');
+    await garage(p);
+    expect((await txt(p, '#gHead p')).includes('1.000 km'), 'km inicial não aparece');
+    await p.click('#v-garage [data-home]');
+    expect((await txt(p, '#garageSub')).includes('Interceptor'), 'home não mostra a moto');
+  }, b);
+
+  await test('T21', 'Abastecimento: 2 de 3 calcula o terceiro e o km/L sai do tanque cheio a tanque cheio', async p => {
+    await garage(p);
+    await p.click('[data-add="fuel"]'); await p.fill('#fPrice', '6,00'); await p.fill('#fTot', '60');
+    expect((await p.inputValue('#fLit')) === '10', 'litros não foram calculados');
+    await p.keyboard.press('Escape');
+    await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' });
+    await fuel(p, { when: '2026-11-10T08:00', odo: 1100, price: '6', tot: '30', full: false });
+    await fuel(p, { when: '2026-11-20T08:00', odo: 1230, price: '6', tot: '30' });
+    expect(await p.locator('#gBody [data-entry]').count() === 3, 'histórico != 3');
+    expect((await txt(p, '#gBody')).includes('23,0 km/L'), 'consumo cheio a cheio errado (esperado 230 km / 10 L)');
+  }, b);
+
+  await test('T22', 'Validação explica, sugere a correção e permite salvar assim mesmo', async p => {
+    await garage(p);
+    await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' });
+    await fuel(p, { when: '2026-11-10T08:00', odo: 1230, price: '6', tot: '60' });
+    await p.click('[data-add="fuel"]'); await p.fill('#fWhen', '2026-11-20T08:00'); await p.fill('#fOdo', '1460');
+    await p.fill('#fPrice', '6'); await p.fill('#fTot', '2000');
+    await p.click('#fSave');
+    expect((await txt(p, '#fFlags')).includes('não cabem no tanque'), 'sem alerta de volume');
+    expect((await txt(p, '#fSave')) === 'Salvar assim mesmo', 'botão não virou "Salvar assim mesmo"');
+    await p.click('#fFlags [data-sug]');
+    expect((await p.inputValue('#fTot')) === '20', 'sugestão não aplicou R$ 20');
+    await p.click('#fSave'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    await fuel(p, { when: '2026-11-25T08:00', odo: 1700, price: '59,90', lit: '10' }, true);
+    expect(await p.locator('#gBody .badge.error').count() === 1, 'registro com erro sem marca "Verificar"');
+    await p.click('[data-tab="dash"]');
+    expect((await txt(p, '#gBody')).includes('fora dos totais'), 'painel não avisa do erro');
+    await p.click('#gReview');
+    expect(await p.locator('#gBody [data-entry]').count() === 1 && await p.locator('#gBody .badge.error').count() === 1, 'filtro "Com alerta" não aplicado');
+  }, b);
+
+  await test('T23', 'Manutenção com itens soma o total e agenda o próximo lembrete', async p => {
+    await garage(p);
+    await p.click('[data-tab="rem"]'); await p.click('#gPlan');
+    expect(await p.locator('#gBody .rem').count() === 5, 'plano sugerido != 5 lembretes');
+    await p.click('[data-add="service"]');
+    await p.fill('#fWhen', '2026-11-05T10:00'); await p.fill('#fOdo', '1500');
+    await p.click('label.chip:has([value=oil])'); await p.click('label.chip:has([value=chain_lube])');
+    await p.fill('#fAmts [data-k=oil]', '180'); await p.fill('#fAmts [data-k=chain_lube]', '20'); await p.fill('#fLabor', '50');
+    expect((await p.inputValue('#fTot')) === '250', 'total não somou itens + mão de obra');
+    await p.click('#fSave'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    const r = await p.evaluate(() => window.__db.reminders.find(x => x.service_item === 'chain_lube'));
+    expect(r.due_odometer === 2000, 'lembrete da corrente não foi para 1.500 + 500 km');
+  }, b);
+
+  await test('T24', 'Despesa parcelada vira parcelas mensais', async p => {
+    await garage(p);
+    await p.click('[data-add="expense"]'); await p.selectOption('#fType', 'insurance');
+    await p.fill('#fWhen', '2026-10-01T10:00'); await p.fill('#fTot', '1000'); await p.selectOption('#fInst', '3');
+    await p.click('#fSave'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    expect(await p.locator('#gBody [data-entry]').count() === 3, 'não criou 3 parcelas');
+    expect((await txt(p, '#gBody')).includes('parcela 3/3'), 'parcela sem número');
+    const sum = await p.evaluate(() => window.__db.entries.reduce((a, e) => a + e.total_amount, 0));
+    expect(Math.abs(sum - 1000) < 0.01, 'parcelas não somam o total');
+  }, b);
+
+  await test('T25', 'Lembrete por data: vencido aparece no topo do histórico e "Feito" reagenda', async p => {
+    await garage(p);
+    await p.click('[data-tab="rem"]'); await p.click('#gNewRem');
+    await p.fill('#remTitle', 'IPVA'); await p.fill('#rDays', '365'); await p.fill('#rDueDate', '2026-01-10');
+    await p.click('#fForm button[type=submit]'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    expect((await txt(p, '#gBody .rem')).includes('Vencido'), 'não mostrou vencido');
+    await p.click('[data-tab="tl"]');
+    expect(await p.locator('#gBody .rem').count() === 1, 'vencido não aparece no histórico');
+    await p.click('#gBody [data-done]');
+    expect(await p.locator('#gBody .rem').count() === 0, '"Feito" não reagendou');
+  }, b);
+
+  await test('T26', 'Importar CSV: prévia, marca erros, não duplica e alimenta o painel', async p => {
+    await garage(p);
+    await p.click('#gImport'); await p.setInputFiles('#iFile', path.join(__dirname, 'fixtures/exportacao-exemplo.csv'));
+    await p.waitForSelector('#iGo');
+    const prev = await txt(p, '#iPrev');
+    expect(prev.includes('9 abastecimentos novos') && prev.includes('2 para revisar'), 'prévia errada: ' + prev);
+    await p.click('#iGo'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    expect(await p.locator('[data-filter="flagged"][aria-pressed=true]').count() === 1 && await p.locator('#gBody .badge.error').count() === 2, 'abriu sem o filtro com os 2 para revisar');
+    await p.click('#gImport'); await p.setInputFiles('#iFile', path.join(__dirname, 'fixtures/exportacao-exemplo.csv'));
+    await p.waitForSelector('#iPrev .tile');
+    expect((await txt(p, '#iPrev')).includes('0 abastecimentos novos'), 'reimportar duplicaria');
+    await p.keyboard.press('Escape');
+    await p.click('[data-tab="dash"]'); await p.click('[data-period="all"]');
+    const d = await txt(p, '#gBody');
+    expect(d.includes('R$ 363,50') && d.includes('km/L'), 'totais do painel errados: ' + d.slice(0, 160));
+    expect(await p.locator('#gBody .bar').count() >= 3, 'gráfico sem barras');
+    await p.click('#gTable'); expect(await p.isVisible('#gTbl table'), 'tabela não abriu');
+  }, b);
+
+  await test('T27', 'Exportar CSV baixa o histórico', async p => {
+    await garage(p);
+    await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' });
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#gExport')]);
+    const body = fs.readFileSync(await dl.path(), 'utf8');
+    expect(body.includes('odometro_km') && body.includes('Abastecimento'), 'CSV sem cabeçalho ou registro');
+  }, b);
+
+  for (const [id, label, prep] of [['T17d', 'garagem: histórico', async p => { await garage(p); await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' }); }],
+    ['T17e', 'garagem: painel', async p => { await garage(p); await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' }); await p.click('[data-tab="dash"]'); }],
+    ['T17f', 'garagem: abastecimento com alerta', async p => { await garage(p); await p.click('[data-add="fuel"]'); await p.fill('#fOdo', '1'); await p.fill('#fPrice', '6'); await p.fill('#fTot', '2000'); await p.click('#fSave'); }]]) {
+    await test(id, `Acessibilidade (axe, sérias e críticas): ${label}`, async p => {
+      await prep(p);
+      await p.addScriptTag({ content: AXE });
+      const r = await p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`));
+      expect(!r.length, r.join(' | '));
+    }, b);
+  }
 
   await test('T18', 'Previsão real: usa os dados do Open-Meteo em cada ponto da rota', async p => {
     let url = '';
