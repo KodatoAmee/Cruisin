@@ -18,7 +18,7 @@ async function page(b, vp = { width: 375, height: 812 }) {
   await p.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
   // por padrão a API de clima fica fora do ar: os testes antigos usam a previsão de exemplo, que é determinística
   await p.route('**/api.open-meteo.com/**', r => r.abort());
-  await p.route('**/auth/v1/settings', r => r.fulfill({ body: JSON.stringify({ external: { google: false, email: true } }), contentType: 'application/json' }));
+  await p.route('**/auth/v1/settings', r => r.fulfill({ body: JSON.stringify({ external: { google: false, facebook: false, phone: false, email: true } }), contentType: 'application/json' }));
   await p.goto('file://' + SITE + '/index.html');
   await p.waitForTimeout(150);
   return p;
@@ -43,7 +43,7 @@ const openRoute = async (p, k = 'rastro') => { await p.click(`#classics [data-ro
 const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'piloto@teste.local'); await p.fill('#aPass', 'teste123'); await p.click('#authForm button[type=submit]'); await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'P'); };
 
 (async () => {
-  const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+  const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : require('fs').existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
 
   await test('T01', 'Home carrega marca, 4 rotas clássicas e 6 ferramentas', async p => {
     expect((await txt(p, '.brand')).includes('Cruisin’'), 'marca ausente');
@@ -167,6 +167,43 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect((await p.getAttribute('#aPass', 'type')) === 'text', 'senha não ficou visível');
     await p.click('#aGoogle');
     await p.waitForFunction(() => document.querySelector('#aMsg').textContent.includes('Google ainda não está ativo'));
+  }, b);
+
+  await test('T11d', 'Facebook e WhatsApp avisam quando ainda não estão ativos', async p => {
+    await p.click('#acctBtn');
+    expect(await p.isVisible('#aFacebook') && await p.isVisible('#aWhats'), 'faltam botões de Facebook ou WhatsApp');
+    await p.click('#aFacebook');
+    await p.waitForFunction(() => document.querySelector('#aMsg').textContent.includes('Facebook ainda não está ativo'));
+    await p.click('#aWhats');
+    await p.waitForFunction(() => document.querySelector('#aMsg').textContent.includes('WhatsApp ainda não está ativo'));
+    await p.click('#tabUp');
+    expect(await p.isVisible('#aGoogle') && await p.isVisible('#aWhats'), 'aba Criar conta sem redes sociais');
+  }, b);
+
+  await test('T11e', 'WhatsApp: número inválido, código errado, reenvio e entrada com código certo', async p => {
+    await p.route('**/auth/v1/settings', r => r.fulfill({ body: JSON.stringify({ external: { google: true, facebook: true, phone: true, email: true } }), contentType: 'application/json' }));
+    await p.click('#acctBtn'); await p.click('#aWhats');
+    await p.waitForSelector('#wPhone');
+    await p.fill('#wPhone', '1234'); await p.click('#wForm button[type=submit]');
+    expect((await txt(p, '#aMsg')).includes('não parece válido'), 'número inválido aceito');
+    await p.fill('#wPhone', '(11) 91234-5678'); await p.click('#wForm button[type=submit]');
+    await p.waitForSelector('#cCode');
+    const otp = await p.evaluate(() => window.__otp);
+    expect(otp.phone === '+5511912345678' && otp.channel === 'whatsapp', 'código não foi pedido pelo WhatsApp no formato +55: ' + JSON.stringify(otp));
+    expect((await txt(p, '#sheet p')).includes('(11) 91234-5678'), 'não mostra o número');
+    await p.fill('#cCode', '000000'); await p.click('#cForm button[type=submit]');
+    await p.waitForFunction(() => document.querySelector('#aMsg').textContent.includes('errado ou vencido'));
+    await p.click('#cResend'); await p.waitForFunction(() => document.querySelector('#aMsg').textContent.includes('outro código'));
+    await p.fill('#cCode', '123456'); await p.click('#cForm button[type=submit]');
+    await p.waitForFunction(() => document.querySelector('#acctBtn').getAttribute('aria-label') === 'Minha conta');
+    await p.click('#acctBtn'); await p.waitForFunction(() => document.querySelector('#sheet p').textContent.includes('(11) 91234-5678'));
+  }, b);
+
+  await test('T11f', 'Google e Facebook ativos chamam o login social com volta para o app', async p => {
+    await p.route('**/auth/v1/settings', r => r.fulfill({ body: JSON.stringify({ external: { google: true, facebook: true, phone: true, email: true } }), contentType: 'application/json' }));
+    await p.evaluate(() => { const a = supabase.createClient().auth; window.__oauth = []; a.signInWithOAuth = async o => { __oauth.push(o.provider); return { data: {}, error: null }; }; });
+    await p.click('#acctBtn'); await p.click('#aGoogle'); await p.click('#aFacebook');
+    await p.waitForFunction(() => __oauth.join() === 'google,facebook');
   }, b);
 
   await test('T12', 'Logado: salvar roteiro aparece em Meus roteiros', async p => {

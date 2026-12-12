@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0D10">
+<meta name="theme-color" content="#e5ecec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151a1a" media="(prefers-color-scheme: dark)">
 <title>Cruisin’</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Inter:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400..600&family=Public+Sans:wght@400..600&display=swap">
 <style>
 /* Layout: uma coluna de app de celular, centralizada no desktop; folhas sobem de baixo. */
 :root{
@@ -139,6 +140,8 @@ a{color:var(--accent)}
 .sosnum b{font:800 24px var(--f-display);user-select:all}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translate(-50%,24px);opacity:.6}}}
 </style>
+<link rel="stylesheet" href="kods.css">
+<link rel="stylesheet" href="theme.css">
 
 </head>
 <body>
@@ -187,7 +190,7 @@ a{color:var(--accent)}
     </div>
     <div class="chips"><button class="chip on" data-when><svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="whenMirror">Saindo agora</span></button></div>
   </div>
-  <button class="row" id="useLoc" style="margin-top:6px"><span class="bubble" style="color:var(--accent)"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></span><span class="t">Usar minha localização</span></button>
+  <button class="row" id="useLoc" style="margin-top:6px"><span class="bubble" style="color:var(--accent-text)"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></span><span class="t">Usar minha localização</span></button>
   <h2 class="label pad">Sugestões</h2>
   <div id="suggest"></div>
 </section>
@@ -256,7 +259,7 @@ for(const [k,v] of Object.entries(CITY)){ROUTES['c'+k.length]={t:k,sub:'',min:Ma
 
 let state={units:'metric',when:0,route:null,dep:0};
 const WHEN=[{l:'Saindo agora',h:0},{l:'Em 2 horas',h:2},{l:'Amanhã, 06:00',h:20},{l:'Sábado, 06:00',h:92},{l:'Em 8 dias',h:192}];
-const conf=h=>h<=48?['Alta confiança','var(--ok)','modelos em consenso e radar ativo']:h<=120?['Confiança média','var(--warn)','de 3 a 5 dias']:['Exploratória','var(--high)','mais de 5 dias'];
+const conf=h=>h<=48?['Alta confiança','var(--ok)','modelos em consenso e radar ativo','var(--ok-text)']:h<=120?['Confiança média','var(--warn)','de 3 a 5 dias','var(--warn-text)']:['Exploratória','var(--high)','mais de 5 dias','var(--high-text)'];
 
 const T=c=>state.units==='metric'?`${Math.round(c)}°`:`${Math.round(c*9/5+32)}°`;
 const D=k=>state.units==='metric'?`${Math.round(k)} km`:`${Math.round(k*0.621)} mi`;
@@ -304,7 +307,7 @@ function fcSim(r,depMin){
   return {name,km,at,rain,temp,wind,feel,risk};
  });
 }
-const lvlOf=r=>r<=2.5?['Baixo','var(--ok)']:r<=5?['Moderado','var(--warn)']:r<=7.5?['Alto','var(--high)']:['Crítico','var(--crit)'];
+const lvlOf=r=>r<=2.5?['Baixo','var(--ok)','var(--ok-text)']:r<=5?['Moderado','var(--warn)','var(--warn-text)']:r<=7.5?['Alto','var(--high)','var(--high-text)']:['Crítico','var(--crit)','var(--crit-text)'];
 
 /* views */
 function show(v){for(const id of ['home','search','result'])$('#v-'+id).hidden=id!==v;window.scrollTo(0,0)}
@@ -331,13 +334,13 @@ function openWhen(){
  const iso=d=>d.toISOString().slice(0,10);const today=new Date(),lim=new Date(Date.now()+15*864e5),limL=lim.toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace(/\.$/,'');
  sheet(`<h3>Quando você sai?</h3><p>A previsão vai até 15 dias à frente.</p><div class="opts">${WHEN.map((w,i)=>{const c=conf(w.h);return `<button class="opt ${i===state.when?'on':''}" data-w="${i}">${w.l}<small><i class="dot" style="background:${c[1]}"></i>${c[0]}</small></button>`}).join('')}</div>
  <div class="dateRow"><input class="field" type="date" id="dPick" aria-label="Outra data" min="${iso(today)}"><button class="chip" id="dOk">Usar</button></div><p class="hint" id="dHint">Outra data, até ${limL}.</p>`);
- $('#dOk').onclick=()=>{const v=$('#dPick').value;if(!v){$('#dHint').textContent='Escolha uma data.';return}const d=new Date(v+'T06:00');const h=(d-Date.now())/36e5;if(h>15*24||h<-24){$('#dHint').style.color='var(--high)';$('#dHint').textContent='A previsão só cobre os próximos 15 dias. Escolha uma data até '+limL+'.';return}
+ $('#dOk').onclick=()=>{const v=$('#dPick').value;if(!v){$('#dHint').textContent='Escolha uma data.';return}const d=new Date(v+'T06:00');const h=(d-Date.now())/36e5;if(h>15*24||h<-24){$('#dHint').style.color='var(--high-text)';$('#dHint').textContent='A previsão só cobre os próximos 15 dias. Escolha uma data até '+limL+'.';return}
   WHEN.push({l:d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'})+', 06:00',h:Math.max(0,Math.round(h))});state.when=WHEN.length-1;const l=WHEN[state.when].l;$('#whenLabel').textContent=l;document.querySelectorAll('.whenMirror').forEach(x=>x.textContent=l);closeSheet();if(state.route)renderResult()};
  $('#sheet').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{state.when=+b.dataset.w;const l=WHEN[state.when].l;$('#whenLabel').textContent=l;document.querySelectorAll('.whenMirror').forEach(x=>x.textContent=l);closeSheet();if(state.route)renderResult()});
 }
 $('#whenChip').onclick=openWhen;
 
-$('#sosBtn').onclick=()=>sheet(`<h3 style="color:var(--crit)">SOS Estrada</h3><p>Em breve, este botão vai mostrar suas coordenadas, ligar para a emergência e avisar seu contato salvo. Números úteis:</p>
+$('#sosBtn').onclick=()=>sheet(`<h3 style="color:var(--crit-text)">SOS Estrada</h3><p>Em breve, este botão vai mostrar suas coordenadas, ligar para a emergência e avisar seu contato salvo. Números úteis:</p>
 <div class="sosnum"><span>SAMU</span><b>192</b></div><div class="sosnum"><span>Bombeiros</span><b>193</b></div><div class="sosnum"><span>PRF</span><b>191</b></div>`);
 
 $('#tools').onclick=e=>{const b=e.target.closest('[data-tooli]');if(!b)return;const t=TOOLS[+b.dataset.tooli];sheet(`<h3>${t[1]}</h3><p>${t[4]}</p><p class="hint">Em breve no Cruisin’.</p>`)};
@@ -382,8 +385,8 @@ function renderResult(){
  const real=f[0]&&f[0].real,wc=WX[state.route];
  $('#rNote').innerHTML=(real?`Previsão por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, atualizada às ${new Date(wc.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`:wc&&!wc.ok?'Não deu para buscar a previsão real agora. Mostrando uma previsão de exemplo.':'Previsão de exemplo para esta data.')+' Os roteiros que você salva ficam na sua conta.';
  const c=conf(WHEN[state.when].h);
- $('#rMeta').innerHTML=`${WHEN[state.when].l.replace('Saindo agora','Hoje')} · saída ${hm(state.dep)} · ${D(r.km)} · ${Math.floor(r.min/60)}h${String(r.min%60).padStart(2,'0')} · <span style="color:${c[1]}">${c[0]}</span>`;
- $('#rLvl').innerHTML=`<i class="dot" style="background:${lv[1]}"></i><span style="color:${lv[1]}">Risco ${lv[0].toLowerCase()} · ${worst.risk.toFixed(1).replace('.',',')}/10</span>`;
+ $('#rMeta').innerHTML=`${WHEN[state.when].l.replace('Saindo agora','Hoje')} · saída ${hm(state.dep)} · ${D(r.km)} · ${Math.floor(r.min/60)}h${String(r.min%60).padStart(2,'0')} · <span style="color:${c[3]}">${c[0]}</span>`;
+ $('#rLvl').innerHTML=`<i class="dot" style="background:${lv[1]}"></i><span style="color:${lv[2]}">Risco ${lv[0].toLowerCase()} · ${worst.risk.toFixed(1).replace('.',',')}/10</span>`;
  const better=best.m!==state.dep&&best.risk<worst.risk-1;
  $('#rText').textContent=worst.risk>2.5?`${worst.rain>50?'Chuva e pista molhada':'Pista instável'} em ${worst.name} (${D(worst.km)}) por volta de ${hm(worst.at)}.`+(better?` Saindo às ${hm(best.m)} o risco cai para ${best.risk.toFixed(1).replace('.',',')}.`:''):`Pista seca na maior parte do caminho.`+(better?` Às ${hm(best.m)} fica ainda melhor.`:'');
  const maxRain=Math.max(...f.map(x=>x.rain)),maxWind=Math.max(...f.map(x=>x.wind)),minFeel=Math.min(...f.map(x=>x.feel));
@@ -391,15 +394,15 @@ function renderResult(){
  // mapa
  const n=f.length,W=343,H=150,P=(i)=>[24+i*(W-48)/(n-1),H-28-(i*(H-56)/(n-1))+Math.sin(i*1.7)*16];
  let segs='';for(let i=0;i<n-1;i++){const[a,bb]=[P(i),P(i+1)];const col=lvlOf(Math.max(f[i].risk,f[i+1].risk)*.85)[1];segs+=`<path d="M${a[0]} ${a[1]} C${a[0]+30} ${a[1]} ${bb[0]-30} ${bb[1]} ${bb[0]} ${bb[1]}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round"/>`}
- const dots=f.map((x,i)=>{const[p,q]=P(i);return `<circle cx="${p}" cy="${q}" r="${i===0||i===n-1?7:5}" fill="${i===n-1?'var(--accent)':'var(--text)'}" stroke="#11151b" stroke-width="2"/>`}).join('');
- $('#rMap').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rota com trechos coloridos por risco"><g stroke="#1b212a" stroke-width="1"><path d="M0 40H${W}M0 100H${W}M80 0V${H}M190 0V${H}M280 0V${H}"/></g>${segs}${dots}</svg>`;
+ const dots=f.map((x,i)=>{const[p,q]=P(i);return `<circle cx="${p}" cy="${q}" r="${i===0||i===n-1?7:5}" fill="${i===n-1?'var(--accent)':'var(--text)'}" stroke="var(--kods-muted)" stroke-width="2"/>`}).join('');
+ $('#rMap').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rota com trechos coloridos por risco"><g stroke="var(--kods-line-subtle)" stroke-width="1"><path d="M0 40H${W}M0 100H${W}M80 0V${H}M190 0V${H}M280 0V${H}"/></g>${segs}${dots}</svg>`;
  // simulador
- $('#bars').innerHTML=sc.map(x=>`<button aria-label="Sair às ${hm(x.m)}" data-m="${x.m}" class="${x.m===state.dep?'sel':''}" style="background:${lvlOf(x.risk)[1]};opacity:${x.m===state.dep?1:.75}">${x.m===best.m?'<span style="font-size:11px;color:var(--accent-ink);display:block;text-align:center">★</span>':''}</button>`).join('');
+ $('#bars').innerHTML=sc.map(x=>`<button aria-label="Sair às ${hm(x.m)}" data-m="${x.m}" class="${x.m===state.dep?'sel':''}" style="background:${lvlOf(x.risk)[1]};opacity:${x.m===state.dep?1:.75}">${x.m===best.m?'<span style="font-size:11px;color:var(--kods-night);display:block;text-align:center">★</span>':''}</button>`).join('');
  $('#barsAxis').innerHTML=`<span>${hm(slots[0])}</span><span>${hm(slots[7])}</span><span>${hm(slots[13])}</span>`;
  $('#simSel').textContent='Saída '+hm(state.dep);
  $('#bars').onclick=e=>{const t=e.target.closest('[data-m]');if(!t)return;state.dep=+t.dataset.m;renderResult()};
  // linha do tempo
- $('#rTl').innerHTML=f.map(x=>{const l=lvlOf(x.risk);const tag=x.risk>5||x.fog?`<span class="tag" style="border:1px solid ${l[1]};color:${l[1]}">${x.rain>50?'Pista molhada':x.fog?'Neblina':'Vento forte'}${x.feel<8?' · frio no guidão':''}</span>`:'';
+ $('#rTl').innerHTML=f.map(x=>{const l=lvlOf(x.risk);const tag=x.risk>5||x.fog?`<span class="tag" style="border:1px solid ${l[1]};color:${l[2]}">${x.rain>50?'Pista molhada':x.fog?'Neblina':'Vento forte'}${x.feel<8?' · frio no guidão':''}</span>`:'';
   return `<div class="pt"><div class="tm">${hm(x.at)}</div><div class="rail"><span class="dot" style="background:${l[1]}"></span></div><div class="body"><div class="name">${x.name}${x.km?` · ${D(x.km)}`:''}</div><div class="wx"><span>${T(x.temp)}</span><span>${x.rain}% chuva</span><span>${V(x.wind)}</span></div>${tag}</div></div>`}).join('');
 }
 
