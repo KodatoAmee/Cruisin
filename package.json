@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs",
     "test": "node --test qa/*.test.js && npm run build && node qa/run.js dist",
     "serve": "npx --yes serve dist -l 4173",
-    "kods": "node scripts/kods.mjs"
+    "kods": "node scripts/kods.mjs",
+    "demo": "npm run build && node qa/demo.js"
   },
   "devDependencies": {
     "axe-core": "^4.10.0",

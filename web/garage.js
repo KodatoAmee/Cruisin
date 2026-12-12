@@ -2,7 +2,7 @@
    Usa a mesma conta do app (Supabase Auth + RLS). Regras de cálculo e validação ficam em garage-core.js. */
 (function () {
   const C = window.GarageCore;
-  const g = { bikes: [], bikeId: localStorage.getItem('cruisin.bike') || null, entries: [], reminders: [], stations: [], tab: 'tl', filter: 'all', period: '12m', loaded: false };
+  const g = { names: {}, bikes: [], bikeId: localStorage.getItem('cruisin.bike') || null, entries: [], reminders: [], stations: [], tab: 'tl', filter: 'all', period: '12m', loaded: false };
   window.__garage = g;
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
   const one = x => Array.isArray(x) ? x[0] || null : x || null;
@@ -14,21 +14,24 @@
   const val = id => ($('#' + id)?.value ?? '').trim();
 
   const L = {
-    fuel: { gasoline: 'Gasolina comum', gasoline_premium: 'Gasolina aditivada', ethanol: 'Etanol', diesel: 'Diesel', other: 'Outro' },
+    fuel: { gasoline: 'Gasolina comum', gasoline_premium: 'Gasolina aditivada', ethanol: 'Etanol', diesel: 'Diesel', electric: 'Recarga elétrica', other: 'Outro' },
+    income: { ride_app: 'Corridas por aplicativo', delivery: 'Entregas', freight: 'Frete', rental: 'Aluguel da moto', other: 'Outra receita' },
     item: { oil: 'Óleo do motor', oil_filter: 'Filtro de óleo', air_filter: 'Filtro de ar', chain_lube: 'Lubrificar corrente', chain_adjust: 'Ajustar corrente', chain_kit: 'Kit relação', front_tire: 'Pneu dianteiro', rear_tire: 'Pneu traseiro', front_pads: 'Pastilhas dianteiras', rear_pads: 'Pastilhas traseiras', brake_fluid: 'Fluido de freio', spark_plugs: 'Velas', valve_check: 'Folga de válvulas', coolant: 'Arrefecimento', battery: 'Bateria', general_revision: 'Revisão geral', other: 'Outro' },
     expense: { insurance: 'Seguro', tax: 'IPVA', licensing: 'Licenciamento', fine: 'Multa', toll: 'Pedágio', parking: 'Estacionamento', gear: 'Equipamento', accessory: 'Peças e acessórios', other: 'Outra despesa' },
     pay: { pix: 'Pix', credit: 'Crédito', debit: 'Débito', cash: 'Dinheiro', other: 'Outro' },
-    kind: { fuel: 'Abastecimento', service: 'Manutenção', expense: 'Despesa' }
+    kind: { fuel: 'Abastecimento', service: 'Manutenção', expense: 'Despesa', income: 'Receita' }
   };
   // cores das categorias no gráfico (validadas para daltonismo sobre a superfície escura)
-  const KC = { fuel: '#e76624', service: '#338ced', expense: '#00a888' };
+  const KC = { fuel: '#e76624', service: '#338ced', expense: '#00a888', income: '#9887ef' };
   Object.assign(ICON, {
     bike: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5M9 9 8 6H5.5M14 9l1.5-3H18"/>',
     fuel: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
     wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
     receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/>',
     bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
-    alert: '<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>'
+    alert: '<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',
+    cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'
   });
 
   /* ---------- estilos ---------- */
@@ -47,6 +50,7 @@ textarea.field{height:72px;padding-top:12px;resize:vertical}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
 .tile span{display:block;font-size:12px;color:var(--muted)}.tile b{display:block;font:700 22px var(--f-display);font-stretch:90%;font-variant-numeric:tabular-nums;margin-top:2px}
 .tile small{font-size:12px;color:var(--faint)}
+.sheet .label{color:var(--muted)}
 .flag{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;margin-bottom:8px}
 .flag .ic{width:18px;height:18px;margin-top:1px}.flag.error{border-color:rgba(240,68,68,.55)}.flag.warn{border-color:rgba(250,204,21,.45)}
 .flag .linkbtn{display:inline-block;margin-top:4px}
@@ -77,6 +81,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       <button data-add="fuel">${svg('fuel')}Abastecer</button>
       <button data-add="service">${svg('wrench')}Manutenção</button>
       <button data-add="expense">${svg('receipt')}Despesa</button>
+      <button data-add="income" id="gAddIncome" hidden>${svg('cash')}Receita</button>
     </div>
     <div class="seg" role="tablist" aria-label="Seções da garagem" id="gTabs" style="margin-top:14px"></div>
   </div>
@@ -99,7 +104,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
     else _show(v);
   };
   const _onUser = onUser;
-  onUser = async function () { await _onUser(); g.loaded = false; if (!me) { g.bikes = []; g.entries = []; if (!view.hidden) show('home'); updateHomeRow(); return; } await loadBikes(); updateHomeRow(); };
+  onUser = async function () { await _onUser(); g.loaded = false; g.tab = 'tl'; g.filter = 'all'; if (!me) { g.bikes = []; g.entries = []; if (!view.hidden) show('home'); updateHomeRow(); return; } await loadBikes(); updateHomeRow(); };
 
   /* ---------- dados ---------- */
   async function loadBikes() {
@@ -113,7 +118,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
     localStorage.setItem('cruisin.bike', g.bikeId);
     const rows = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb.from('entries').select('*, fuel_entries(*), service_entries(*, service_items(*)), expense_entries(*)').eq('bike_id', g.bikeId).order('occurred_at', { ascending: false }).range(from, from + 999);
+      const { data, error } = await sb.from('entries').select('*, fuel_entries(*, fuel_entry_parts(*)), service_entries(*, service_items(*)), expense_entries(*), income_entries(*)').eq('bike_id', g.bikeId).order('occurred_at', { ascending: false }).range(from, from + 999);
       if (error || !data) break; rows.push(...data); if (data.length < 1000) break;
     }
     g.entries = rows.map(norm);
@@ -121,16 +126,21 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       sb.from('reminders').select('*').eq('bike_id', g.bikeId).eq('active', true).order('created_at'),
       sb.from('stations').select('id,name').order('name')]);
     g.reminders = rem || []; g.stations = st || [];
+    const b = bike(), ids = [...new Set([b?.user_id, ...g.entries.map(e => e.user_id)].filter(Boolean))];
+    if (ids.length > 1 || (b && b.user_id !== me.id)) { const { data: pr } = await sb.from('profiles').select('id,display_name').in('id', ids); g.names = Object.fromEntries((pr || []).map(p => [p.id, p.display_name || 'Motorista'])); }
     g.loaded = true;
   }
   function norm(r) {
-    const f = one(r.fuel_entries), s = one(r.service_entries), x = one(r.expense_entries);
-    return { ...r, flags: r.validation_flags || [], fuel: f, service: s ? { ...s, items: s.service_items || [] } : null, expense: x,
-      price: f ? +f.price_per_liter || null : null, liters: f ? +f.liters || null : null, total: +r.total_amount || 0,
+    const f = one(r.fuel_entries), s = one(r.service_entries), x = one(r.expense_entries), inc = one(r.income_entries);
+    const ev = f?.fuel === 'electric';
+    // recarga: "liters" e "price" carregam kWh e R$/kWh para as mesmas regras de consumo e validação
+    return { ...r, flags: r.validation_flags || [], fuel: f, service: s ? { ...s, items: s.service_items || [] } : null, expense: x, income: inc, electric: ev,
+      price: f ? +(ev ? f.price_per_kwh : f.price_per_liter) || null : null, liters: f ? +(ev ? f.energy_kwh : f.liters) || null : null, total: +r.total_amount || 0,
       full_tank: f ? f.full_tank : false, missed_previous: f ? f.missed_previous : false };
   }
   const fuels = () => g.entries.filter(e => e.kind === 'fuel');
-  const segs = () => C.segments(fuels());
+  const segs = () => C.segments(fuels().filter(f => !f.electric));
+  const evSegs = () => C.segments(fuels().filter(f => f.electric));
   const odoNow = () => C.currentOdometer(g.entries) ?? bike()?.initial_odometer ?? null;
 
   function updateHomeRow() {
@@ -150,11 +160,13 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
 
   function render() {
     const b = bike();
-    $('#gBikes').innerHTML = g.bikes.map(x => `<button class="chip ${x.id === g.bikeId ? 'on' : ''}" data-bike="${x.id}" aria-pressed="${x.id === g.bikeId}">${esc(x.nickname)}</button>`).join('') + `<button class="chip" id="gNewBike">+ Moto</button>`;
+    $('#gBikes').innerHTML = g.bikes.map(x => `<button class="chip ${x.id === g.bikeId ? 'on' : ''}" data-bike="${x.id}" aria-pressed="${x.id === g.bikeId}">${esc(x.nickname)}${x.user_id !== me.id ? ' · motorista' : ''}</button>`).join('') + (g.bikes.length > 1 ? `<button class="chip" id="gFleet">Frota</button>` : '') + `<button class="chip" id="gNewBike">+ Moto</button>`;
     if (!b) { $('#gHead').innerHTML = `<div class="empty"><b>Sua garagem está vazia</b><p>Cadastre sua moto para registrar abastecimentos, manutenção e despesas.</p><button class="btn" id="gFirst">Cadastrar moto</button></div>`; $('#gFirst').onclick = () => bikeForm(null, true); $('#gQuick').hidden = true; view.querySelector('.seg').hidden = true; $('#gBody').innerHTML = ''; return; }
     $('#gQuick').hidden = false; view.querySelector('.seg').hidden = false;
-    const s = C.stats(g.entries, segs()), odo = odoNow();
-    $('#gHead').innerHTML = `<h2 class="disp">${esc(b.nickname)}</h2><p>${esc([[b.make, b.model, b.year].filter(Boolean).join(' '), odo != null ? n0(odo) + ' km' : '', s.kmpl ? C.fmt(s.kmpl, 1) + ' km/L' : ''].filter(Boolean).join(' · '))}</p>`;
+    const inc = b.use_mode === 'work' || g.entries.some(e => e.kind === 'income');
+    $('#gAddIncome').hidden = !inc; $('#gQuick').style.gridTemplateColumns = `repeat(${inc ? 4 : 3},1fr)`;
+    const s = C.stats(g.entries, segs()), odo = odoNow(), kwh = C.median(C.validKmpl(evSegs()));
+    $('#gHead').innerHTML = `<h2 class="disp">${esc(b.nickname)}</h2><p>${esc([[b.make, b.model, b.year].filter(Boolean).join(' '), odo != null ? n0(odo) + ' km' : '', s.kmpl ? C.fmt(s.kmpl, 1) + ' km/L' : '', kwh ? C.fmt(kwh, 1) + ' km/kWh' : '', b.user_id !== me.id ? 'você é motorista' : ''].filter(Boolean).join(' · '))}</p>`;
     $('#gTabs').style.gridTemplateColumns = `repeat(${TABS.length},1fr)`;
     $('#gTabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === g.tab}">${l}</button>`).join('');
     updateHomeRow();
@@ -164,11 +176,13 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
     const t = e.target.closest('[data-tab]'); if (t) { g.tab = t.dataset.tab; return render(); }
     const bk = e.target.closest('[data-bike]'); if (bk) { g.bikeId = bk.dataset.bike; await loadBike(); return render(); }
     if (e.target.closest('#gNewBike')) return bikeForm(null);
-    const a = e.target.closest('[data-add]'); if (a) return ({ fuel: fuelForm, service: serviceForm, expense: expenseForm })[a.dataset.add]();
-    const en = e.target.closest('[data-entry]'); if (en) { const x = g.entries.find(y => y.id === en.dataset.entry); return ({ fuel: fuelForm, service: serviceForm, expense: expenseForm })[x.kind]?.(x); }
+    if (e.target.closest('#gFleet')) return fleetSheet();
+    const FORMS = { fuel: fuelForm, service: serviceForm, expense: expenseForm, income: incomeForm };
+    const a = e.target.closest('[data-add]'); if (a) return FORMS[a.dataset.add]();
+    const en = e.target.closest('[data-entry]'); if (en) { const x = g.entries.find(y => y.id === en.dataset.entry); return FORMS[x.kind]?.(x); }
     const f = e.target.closest('[data-filter]'); if (f) { g.filter = f.dataset.filter; return renderTimeline(); }
   });
-  $('#gEditBike').onclick = () => bikeForm(bike());
+  $('#gEditBike').onclick = () => bike()?.user_id === me.id ? bikeForm(bike()) : driverSheet(bike());
   $('#gImport').onclick = () => importSheet();
   $('#gExport').onclick = () => exportCsv();
 
@@ -177,7 +191,13 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
 
   /* ---------- histórico ---------- */
   function titleOf(e) {
-    if (e.kind === 'fuel') return `${L.fuel[e.fuel?.fuel] || 'Abastecimento'}${e.liters ? ' · ' + C.fmt(e.liters, 2) + ' L' : ''}`;
+    if (e.kind === 'fuel') {
+      if (e.electric) return `Recarga${e.liters ? ' · ' + C.fmt(e.liters, 1) + ' kWh' : ''}`;
+      const parts = e.fuel?.fuel_entry_parts || [];
+      const name = parts.length > 1 ? parts.map(p => (L.fuel[p.fuel] || p.fuel).replace('Gasolina ', '')).join(' + ') : L.fuel[e.fuel?.fuel] || 'Abastecimento';
+      return `${name}${e.liters ? ' · ' + C.fmt(e.liters, 2) + ' L' : ''}`;
+    }
+    if (e.kind === 'income') return (L.income[e.income?.source] || 'Receita') + (e.income?.client ? ' · ' + e.income.client : '');
     if (e.kind === 'service') { const it = e.service?.items || []; return it.length ? it.map(i => L.item[i.item] || i.item).join(', ') : 'Manutenção'; }
     if (e.kind === 'expense') { const x = e.expense; return (L.expense[x?.expense] || 'Despesa') + (x?.installment_total > 1 ? ` · parcela ${x.installment_no}/${x.installment_total}` : ''); }
     return L.kind[e.kind] || e.kind;
@@ -186,7 +206,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
   function renderTimeline() {
     const sg = Object.fromEntries(segs().map(s => [s.closing_id, s]));
     const rems = g.reminders.map(r => ({ r, st: C.reminderStatus(r, odoNow()) })).filter(x => x.st.state !== 'ok').slice(0, 2);
-    const filters = [['all', 'Tudo'], ['fuel', 'Abastecimentos'], ['service', 'Manutenção'], ['expense', 'Despesas'], ['flagged', 'Com alerta']];
+    const filters = [['all', 'Tudo'], ['fuel', 'Abastecimentos'], ['service', 'Manutenção'], ['expense', 'Despesas'], ...(g.entries.some(e => e.kind === 'income') ? [['income', 'Receitas']] : []), ['flagged', 'Com alerta']];
     const list = g.entries.filter(e => g.filter === 'all' || (g.filter === 'flagged' ? worst(e) : e.kind === g.filter));
     let month = '', html = '';
     for (const e of list) {
@@ -194,8 +214,9 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       if (m !== month) { month = m; html += `<div class="month">${m}</div>`; }
       const s = sg[e.id], w = worst(e);
       const badge = w ? `<span class="badge ${w}">${w === 'error' ? 'Verificar' : 'Alerta'}</span>` : s ? `<span class="badge ${s.excluded ? '' : 'ok'}">${s.excluded ? 'fora da média' : C.fmt(s.km_per_liter, 1) + ' km/L'}</span>` : '';
-      const ic = { fuel: 'fuel', service: 'wrench', expense: 'receipt' }[e.kind] || 'route';
-      html += `<button class="row" data-entry="${e.id}"><span class="bubble" style="color:${KC[e.kind] || 'var(--accent)'}">${svg(ic)}</span><span style="min-width:0;flex:1"><span class="t" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(titleOf(e))}</span><span class="s">${dd(e.occurred_at)}${e.odometer != null ? ' · ' + n0(e.odometer) + ' km' : ''} · ${money(e.total - (+e.discount_amount || 0))}</span></span>${badge}</button>`;
+      const ic = e.electric ? 'bolt' : { fuel: 'fuel', service: 'wrench', expense: 'receipt', income: 'cash' }[e.kind] || 'route';
+      const who = e.user_id && e.user_id !== me.id ? ' · por ' + (g.names[e.user_id] || 'motorista') : '';
+      html += `<button class="row" data-entry="${e.id}"><span class="bubble" style="color:${KC[e.kind] || 'var(--accent)'}">${svg(ic)}</span><span style="min-width:0;flex:1"><span class="t" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(titleOf(e))}</span><span class="s">${dd(e.occurred_at)}${e.odometer != null ? ' · ' + n0(e.odometer) + ' km' : ''} · ${e.kind === 'income' ? '+ ' : ''}${money(e.total - (+e.discount_amount || 0))}${esc(who)}</span></span>${badge}</button>`;
     }
     $('#gBody').innerHTML = (rems.length ? `<div class="pad" style="margin-top:14px">${rems.map(({ r, st }) => remCard(r, st)).join('')}</div>` : '') +
       `<div class="chips pad" role="group" aria-label="Filtrar histórico">${filters.map(([k, l]) => `<button class="chip ${g.filter === k ? 'on' : ''}" data-filter="${k}" aria-pressed="${g.filter === k}">${l}</button>`).join('')}</div>` +
@@ -268,58 +289,104 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
     g.stations.push(row); return row.id;
   }
 
-  /* abastecimento: digite 2 de 3 (preço, litros, total) */
+  /* abastecimento: digite 2 de 3 (preço, quantidade, total). Recarga elétrica usa kWh; dá para misturar até 3 combustíveis. */
   function fuelForm(e) {
-    const last = fuels()[0];
-    const fuel = e?.fuel?.fuel || last?.fuel?.fuel || 'gasoline';
+    const b = bike(), last = fuels()[0];
+    const fuel = e?.fuel?.fuel || (b?.powertrain === 'electric' ? 'electric' : last?.fuel?.fuel) || 'gasoline';
     const st = e?.fuel?.station_id ? g.stations.find(s => s.id === e.fuel.station_id)?.name : (!e && last?.fuel?.station_id ? g.stations.find(s => s.id === last.fuel.station_id)?.name : '');
-    sheet(`<h3>${e ? 'Editar abastecimento' : 'Novo abastecimento'}</h3><p>Preencha dois entre preço, litros e total. O terceiro é calculado.</p>
+    const parts0 = e?.fuel?.fuel_entry_parts || [];
+    const fuelOpts = sel => Object.entries(L.fuel).filter(([k]) => k !== 'electric').map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${l}</option>`).join('');
+    const partRow = (p = {}, i) => `<div class="three part" data-p="${i}"><label class="lab">Combustível ${i + 1}<select class="field" data-f="fuel">${fuelOpts(p.fuel || 'gasoline')}</select></label><label class="lab">Litros<input class="field" data-f="liters" inputmode="decimal" value="${p.liters ?? ''}"></label><label class="lab">Total (R$)<input class="field" data-f="amount" inputmode="decimal" value="${p.amount ?? ''}"></label></div>`;
+    sheet(`<h3>${e ? 'Editar registro' : 'Novo abastecimento'}</h3><p id="fIntro"></p>
     <form id="fForm" class="fields" novalidate>
       ${headFields(e, 'fuel')}
-      <div class="three"><label class="lab">Preço/L<input class="field" id="fPrice" inputmode="decimal" value="${e?.price ?? ''}" placeholder="${last?.price ? C.fmt(last.price, 2) : ''}"></label>
-      <label class="lab">Litros<input class="field" id="fLit" inputmode="decimal" value="${e?.liters ?? ''}"></label>
-      <label class="lab">Total (R$)<input class="field" id="fTot" inputmode="decimal" value="${e ? e.total : ''}"></label></div>
-      <label class="check"><input type="checkbox" id="fFull" ${e ? (e.full_tank ? 'checked' : '') : 'checked'}>Completei o tanque</label>
-      <label class="check"><input type="checkbox" id="fMiss" ${e?.missed_previous ? 'checked' : ''}>Esqueci de registrar o abastecimento anterior</label>
       <div class="two"><label class="lab">Combustível<select class="field" id="fFuel">${Object.entries(L.fuel).map(([k, l]) => `<option value="${k}" ${k === fuel ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="lab">Pagamento<select class="field" id="fPay"><option value="">–</option>${Object.entries(L.pay).map(([k, l]) => `<option value="${k}" ${k === (e?.payment || last?.payment) ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-      <div class="two"><label class="lab">Posto<input class="field" id="fSt" list="gStations" value="${esc(st || '')}" autocomplete="off"></label>
+      <div class="three" id="fTriple"><label class="lab"><span id="lPrice">Preço/L</span><input class="field" id="fPrice" inputmode="decimal" value="${e?.price ?? ''}" placeholder="${last?.price && !last.electric ? C.fmt(last.price, 2) : ''}"></label>
+      <label class="lab"><span id="lQty">Litros</span><input class="field" id="fLit" inputmode="decimal" value="${e?.liters ?? ''}"></label>
+      <label class="lab">Total (R$)<input class="field" id="fTot" inputmode="decimal" value="${e ? e.total : ''}"></label></div>
+      <div id="fParts" class="fields" ${parts0.length ? '' : 'hidden'}>${parts0.map((p, i) => partRow({ ...p, amount: +p.amount, liters: +p.liters }, i)).join('')}</div>
+      <button type="button" class="linkbtn" id="fMix" style="align-self:flex-start">${parts0.length ? 'Usar um combustível só' : '+ Misturei combustíveis neste abastecimento'}</button>
+      <div id="fEv" class="fields" hidden>
+        <div class="three"><label class="lab">Bateria antes (%)<input class="field" id="fB0" inputmode="numeric" value="${e?.fuel?.battery_start_pct ?? ''}"></label><label class="lab">Bateria depois (%)<input class="field" id="fB1" inputmode="numeric" value="${e?.fuel?.battery_end_pct ?? ''}"></label><label class="lab">Minutos<input class="field" id="fMin" inputmode="numeric" value="${e?.fuel?.charge_minutes ?? ''}"></label></div>
+        <label class="lab">Tipo de recarga<select class="field" id="fCt">${[['home', 'Em casa'], ['ac', 'Carregador AC'], ['dc', 'Carregador rápido DC']].map(([k, l]) => `<option value="${k}" ${k === e?.fuel?.charge_type ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="fFull" ${e ? (e.full_tank ? 'checked' : '') : 'checked'}><span id="lFull">Completei o tanque</span></label>
+      <label class="check"><input type="checkbox" id="fMiss" ${e?.missed_previous ? 'checked' : ''}><span id="lMiss">Esqueci de registrar o abastecimento anterior</span></label>
+      <div class="two"><label class="lab"><span id="lSt">Posto</span><input class="field" id="fSt" list="gStations" value="${esc(st || '')}" autocomplete="off"></label>
       <label class="lab">Desconto (R$)<input class="field" id="fDisc" inputmode="decimal" value="${+e?.discount_amount || ''}"></label></div>
       <datalist id="gStations">${g.stations.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
       <label class="lab">Observação<input class="field" id="fNotes" value="${esc(e?.notes || '')}"></label>
       ${footer(e)}
     </form>`);
+    const isEv = () => val('fFuel') === 'electric';
+    const mixing = () => !$('#fParts').hidden;
+    const mode = () => {
+      const ev = isEv();
+      if (ev && mixing()) toggleMix(false);
+      $('#fIntro').textContent = ev ? 'Preencha dois entre preço por kWh, kWh e total. O terceiro é calculado.' : mixing() ? 'Litros e total de cada combustível. Preço médio e soma saem sozinhos.' : 'Preencha dois entre preço, litros e total. O terceiro é calculado.';
+      $('#lPrice').textContent = ev ? 'Preço/kWh' : 'Preço/L'; $('#lQty').textContent = ev ? 'kWh' : 'Litros';
+      $('#lFull').textContent = ev ? 'Carreguei até o fim' : 'Completei o tanque';
+      $('#lMiss').textContent = ev ? 'Esqueci de registrar a recarga anterior' : 'Esqueci de registrar o abastecimento anterior';
+      $('#lSt').textContent = ev ? 'Local' : 'Posto';
+      $('#fEv').hidden = !ev; $('#fMix').hidden = ev;
+      $('#fTriple').querySelectorAll('input').forEach(i => { i.readOnly = mixing(); });
+    };
+    const sumParts = () => {
+      const ps = [...document.querySelectorAll('#fParts .part')].map(r => ({ fuel: r.querySelector('[data-f=fuel]').value, liters: C.num(r.querySelector('[data-f=liters]').value), amount: C.num(r.querySelector('[data-f=amount]').value) })).filter(p => p.liters || p.amount);
+      const l = C.round(ps.reduce((a, p) => a + (p.liters || 0), 0), 3), t = C.round(ps.reduce((a, p) => a + (p.amount || 0), 0), 2);
+      $('#fLit').value = l ? String(l).replace('.', ',') : ''; $('#fTot').value = t ? String(t).replace('.', ',') : '';
+      $('#fPrice').value = l && t ? String(C.round(t / l, 3)).replace('.', ',') : '';
+      return ps;
+    };
+    function toggleMix(on) {
+      $('#fParts').hidden = !on;
+      if (on && !$('#fParts').children.length) $('#fParts').innerHTML = partRow({ fuel: val('fFuel'), liters: C.num(val('fLit')), amount: C.num(val('fTot')) }, 0) + partRow({ fuel: 'gasoline_premium' }, 1) + partRow({ fuel: 'ethanol' }, 2);
+      if (!on) $('#fParts').innerHTML = '';
+      $('#fMix').textContent = on ? 'Usar um combustível só' : '+ Misturei combustíveis neste abastecimento';
+      if (on) sumParts(); mode();
+    }
+    $('#fMix').onclick = () => toggleMix(!mixing());
+    $('#fParts').addEventListener('input', sumParts); $('#fParts').addEventListener('change', sumParts);
+    $('#fFuel').onchange = mode; mode();
     let edited = [];
     const F = { price: 'fPrice', liters: 'fLit', total: 'fTot' };
     ['price', 'liters', 'total'].forEach(k => $('#' + F[k]).addEventListener('input', () => {
+      if (mixing()) return;
       edited = [k, ...edited.filter(x => x !== k)].slice(0, 2);
       if (edited.length < 2) return;
       const missing = ['price', 'liters', 'total'].find(x => !edited.includes(x));
       const out = C.fillTriple({ price: val('fPrice'), liters: val('fLit'), total: val('fTot'), [missing]: '' });
       if (out[missing] != null && isFinite(out[missing])) $('#' + F[missing]).value = String(out[missing]).replace('.', ',');
     }));
-    const cand = () => { const t = C.fillTriple({ price: val('fPrice'), liters: val('fLit'), total: val('fTot') }); return { id: e?.id, occurred_at: fromLocal(val('fWhen')), odometer: odoVal(), price: t.price, liters: t.liters, total: t.total, full_tank: $('#fFull').checked, missed_previous: $('#fMiss').checked }; };
+    const cand = () => { const t = C.fillTriple({ price: val('fPrice'), liters: val('fLit'), total: val('fTot') }); return { id: e?.id, electric: isEv(), occurred_at: fromLocal(val('fWhen')), odometer: odoVal(), price: t.price, liters: t.liters, total: t.total, full_tank: $('#fFull').checked, missed_previous: $('#fMiss').checked }; };
     const apply = s => { if (s.price != null) $('#fPrice').value = String(s.price).replace('.', ','); if (s.total != null) $('#fTot').value = String(s.total).replace('.', ','); if (s.liters != null) $('#fLit').value = String(s.liters).replace('.', ','); if (s.missed_previous != null) $('#fMiss').checked = s.missed_previous; if (s.full_tank != null) $('#fFull').checked = s.full_tank; };
     const confirm = wireFlags($('#fForm'), cand, 'fuel', e, apply);
     wireDelete(e);
     $('#fForm').onsubmit = async ev => {
       ev.preventDefault();
+      const parts = mixing() ? sumParts() : null;
       const c = cand();
       if (!val('fWhen') || c.odometer == null) return say('Preencha data e odômetro.');
-      if (!c.total || !c.liters || !c.price) return say('Preencha dois entre preço, litros e total.');
+      if (parts && parts.length < 2) return say('Preencha litros e total de pelo menos dois combustíveis, ou use um combustível só.');
+      if (!c.total || !c.liters || !c.price) return say(c.electric ? 'Preencha dois entre preço por kWh, kWh e total.' : 'Preencha dois entre preço, litros e total.');
       const flags = confirm(); if (!flags) return;
       say('Salvando…', 'var(--muted)');
       const id = e?.id || uuid();
       const head = { bike_id: g.bikeId, kind: 'fuel', occurred_at: c.occurred_at, odometer: c.odometer, total_amount: c.total, discount_amount: C.num(val('fDisc')) || 0, payment: val('fPay') || null, notes: val('fNotes') || null, validation_flags: flags };
-      const det = { fuel: val('fFuel'), price_per_liter: c.price, liters: c.liters, full_tank: c.full_tank, missed_previous: c.missed_previous, station_id: await stationId(val('fSt')) };
-      const ok = await saveEntry(e, id, head, 'fuel_entries', det);
+      const det = c.electric
+        ? { fuel: 'electric', price_per_liter: null, liters: null, energy_kwh: c.liters, price_per_kwh: c.price, battery_start_pct: C.num(val('fB0')), battery_end_pct: C.num(val('fB1')), charge_minutes: C.num(val('fMin')), charge_type: val('fCt') || null, full_tank: c.full_tank, missed_previous: c.missed_previous, station_id: await stationId(val('fSt')) }
+        : { fuel: parts ? parts[0].fuel : val('fFuel'), price_per_liter: c.price, liters: c.liters, energy_kwh: null, price_per_kwh: null, full_tank: c.full_tank, missed_previous: c.missed_previous, station_id: await stationId(val('fSt')) };
+      const ok = await saveEntry(e, id, head, 'fuel_entries', det, true);
       if (!ok) return;
-      await refreshFlags();
+      if (e && parts0.length) await sb.from('fuel_entry_parts').delete().eq('entry_id', id);
+      if (parts) await sb.from('fuel_entry_parts').insert(parts.map(p => ({ id: uuid(), entry_id: id, fuel: p.fuel, liters: p.liters || null, amount: p.amount || 0, price_per_liter: p.liters && p.amount ? C.round(p.amount / p.liters, 3) : null })));
+      await loadBike(); await refreshFlags();
       closeSheet(); g.tab = 'tl'; render();
     };
   }
   function say(t, c = 'var(--high)') { const m = $('#fMsg'); if (m) { m.style.color = c; m.textContent = t; } }
-  async function saveEntry(e, id, head, detTable, det) {
+  async function saveEntry(e, id, head, detTable, det, noReload) {
     let r;
     if (e) {
       r = await sb.from('entries').update(head).eq('id', id);
@@ -329,7 +396,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       if (!r.error && detTable) { r = await sb.from(detTable).insert({ entry_id: id, ...det }); if (r.error) await sb.from('entries').delete().eq('id', id); }
     }
     if (r.error) { say('Não foi possível salvar: ' + r.error.message); return false; }
-    await loadBike(); return true;
+    if (!noReload) await loadBike(); return true;
   }
 
   /* manutenção: vários itens por serviço; agenda o próximo lembrete do mesmo item */
@@ -428,6 +495,86 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
     };
   }
 
+  /* receita: para quem usa a moto para trabalhar */
+  function incomeForm(e) {
+    const x = e?.income;
+    sheet(`<h3>${e ? 'Editar receita' : 'Nova receita'}</h3><p>Corridas, entregas, fretes ou aluguel. Entra no saldo, não no custo.</p>
+    <form id="fForm" class="fields" novalidate>
+      <label class="lab">Origem<select class="field" id="fSrc">${Object.entries(L.income).map(([k, l]) => `<option value="${k}" ${k === x?.source ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${headFields(e, 'income')}
+      <div class="two"><label class="lab">Valor (R$)<input class="field" id="fTot" inputmode="decimal" value="${e ? e.total : ''}" required></label>
+      <label class="lab">Cliente ou app<input class="field" id="fCli" value="${esc(x?.client || '')}" maxlength="80"></label></div>
+      <label class="lab">Observação<input class="field" id="fNotes" value="${esc(e?.notes || '')}"></label>
+      ${footer(e)}
+    </form>`);
+    const cand = () => ({ id: e?.id, occurred_at: fromLocal(val('fWhen')), odometer: odoVal() });
+    const confirm = wireFlags($('#fForm'), cand, 'income', e, () => {});
+    wireDelete(e);
+    $('#fForm').onsubmit = async ev => {
+      ev.preventDefault();
+      const total = C.num(val('fTot'));
+      if (!val('fWhen')) return say('Preencha a data.');
+      if (!total || total <= 0) return say('Informe o valor.');
+      const flags = confirm(); if (!flags) return;
+      const c = cand(), id = e?.id || uuid();
+      const ok = await saveEntry(e, id, { bike_id: g.bikeId, kind: 'income', occurred_at: c.occurred_at, odometer: c.odometer, total_amount: total, notes: val('fNotes') || null, validation_flags: flags }, 'income_entries', { source: val('fSrc'), client: val('fCli') || null });
+      if (!ok) return;
+      closeSheet(); g.tab = 'tl'; render();
+    };
+  }
+
+  /* ---------- frota: motoristas e visão geral ---------- */
+  const code8 = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(8)); return [...r].map(x => a[x % a.length]).join(''); };
+  async function driversBox(b) {
+    const { data: mem } = await sb.from('bike_members').select('user_id,joined_at').eq('bike_id', b.id);
+    const ids = (mem || []).map(m => m.user_id);
+    const { data: pr } = ids.length ? await sb.from('profiles').select('id,display_name').in('id', ids) : { data: [] };
+    const name = id => (pr || []).find(p => p.id === id)?.display_name || 'Motorista';
+    const box = $('#bDrivers'); if (!box) return;
+    box.innerHTML = `<h2 class="label" style="padding-left:0">Motoristas</h2>
+      ${(mem || []).map(m => `<div class="rem"><span style="flex:1"><span class="t" style="display:block">${esc(name(m.user_id))}</span><span class="s">desde ${dd(m.joined_at)}</span></span><button type="button" class="chip" data-kick="${m.user_id}">Remover</button></div>`).join('') || '<p class="hint">Só você usa esta moto.</p>'}
+      ${b.invite_code ? `<div class="sosnum"><span>Código de convite</span><b style="font-size:20px">${esc(b.invite_code)}</b></div><p class="hint">Quem entrar com o código registra abastecimentos e gastos nesta moto. Você vê tudo; cada motorista edita só o que registrou.</p><button type="button" class="btn ghost" id="bCodeOff">Desativar código</button>`
+        : '<button type="button" class="btn ghost" id="bCode">Convidar motorista</button>'}`;
+    box.querySelectorAll('[data-kick]').forEach(k => k.onclick = async () => { await sb.from('bike_members').delete().eq('bike_id', b.id).eq('user_id', k.dataset.kick); driversBox(b); });
+    const on = $('#bCode'), off = $('#bCodeOff');
+    if (on) on.onclick = async () => { const c = code8(); const r = await sb.from('bikes').update({ invite_code: c }).eq('id', b.id); if (!r.error) { b.invite_code = c; driversBox(b); } };
+    if (off) off.onclick = async () => { await sb.from('bikes').update({ invite_code: null }).eq('id', b.id); b.invite_code = null; driversBox(b); };
+  }
+  function joinSheet() {
+    sheet(`<h3>Entrar com código</h3><p>Use o código que o dono da moto gerou em "Editar moto".</p>
+      <form id="fForm" class="fields" novalidate><input class="field" id="jCode" aria-label="Código de convite" placeholder="Código de 8 letras" maxlength="8" style="text-transform:uppercase" autocomplete="off">
+      <p class="hint" id="fMsg" role="status" style="margin:0"></p><button class="btn" type="submit">Entrar na moto</button></form>`);
+    $('#fForm').onsubmit = async ev => {
+      ev.preventDefault();
+      const { data, error } = await sb.rpc('join_bike', { code: val('jCode') });
+      if (error) return say(error.message);
+      g.bikeId = data; await loadBikes(); await loadBike(); closeSheet(); render();
+    };
+  }
+  function driverSheet(b) {
+    sheet(`<h3>${esc(b.nickname)}</h3><p>Você é motorista desta moto. Registre abastecimentos, gastos e rolês; o dono acompanha tudo.</p>
+      <button class="btn ghost" id="bLeave">Sair desta moto</button>`);
+    $('#bLeave').onclick = async () => {
+      if ($('#bLeave').dataset.sure !== '1') { $('#bLeave').dataset.sure = '1'; $('#bLeave').textContent = 'Toque de novo para sair'; return; }
+      await sb.from('bike_members').delete().eq('bike_id', b.id).eq('user_id', me.id);
+      g.bikeId = null; await loadBikes(); await loadBike(); closeSheet(); render();
+    };
+  }
+  async function fleetSheet() {
+    sheet('<h3>Frota</h3><p>Carregando…</p>');
+    const since = new Date(); since.setMonth(since.getMonth() - 12);
+    const { data } = await sb.from('entries').select('id,bike_id,kind,occurred_at,odometer,total_amount,discount_amount,validation_flags,fuel_entries(fuel,liters,energy_kwh,full_tank,missed_previous)').in('bike_id', g.bikes.map(b => b.id)).gte('occurred_at', since.toISOString()).order('occurred_at', { ascending: false });
+    const rows = g.bikes.map(b => {
+      const es = (data || []).filter(e => e.bike_id === b.id).map(norm);
+      const st = C.stats(es, C.segments(es.filter(e => e.kind === 'fuel' && !e.electric)));
+      return { b, st };
+    });
+    const tot = rows.reduce((a, r) => a + r.st.total, 0);
+    sheet(`<h3>Frota</h3><p>Últimos 12 meses · ${money(tot)} no total</p>
+      <table class="gt"><thead><tr><th scope="col">Moto</th><th scope="col">Custo</th><th scope="col">R$/km</th><th scope="col">km/L</th><th scope="col">km</th></tr></thead>
+      <tbody>${rows.map(({ b, st }) => `<tr><td>${esc(b.nickname)}${b.user_id !== me.id ? ' <small class="muted">(motorista)</small>' : ''}</td><td>${money(st.total)}</td><td>${st.perKm != null ? money(st.perKm) : '–'}</td><td>${st.kmpl ? C.fmt(st.kmpl, 1) : '–'}</td><td>${n0(st.distance)}</td></tr>`).join('')}</tbody></table>`);
+  }
+
   /* ---------- moto ---------- */
   function bikeForm(b, first) {
     sheet(`<h3>${b ? 'Editar moto' : 'Cadastrar moto'}</h3><p>${first ? 'Comece pela sua moto. Só o apelido é obrigatório.' : 'Só o apelido é obrigatório.'}</p>
@@ -437,15 +584,19 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       <div class="three"><label class="lab">Ano<input class="field" id="bYear" inputmode="numeric" value="${b?.year ?? ''}"></label><label class="lab">Cilindrada<input class="field" id="bCc" inputmode="numeric" value="${b?.engine_cc ?? ''}"></label><label class="lab">Tanque (L)<input class="field" id="bTank" inputmode="decimal" value="${b?.tank_liters ?? ''}"></label></div>
       <div class="two"><label class="lab">Km inicial<input class="field" id="bOdo" inputmode="numeric" value="${b?.initial_odometer ?? ''}"></label><label class="lab">Óleo recomendado<input class="field" id="bOil" value="${esc(b?.oil_spec || '')}"></label></div>
       <div class="two"><label class="lab">Pneu dianteiro<input class="field" id="bFt" value="${esc(b?.front_tire_size || '')}" placeholder="100/90-18"></label><label class="lab">Pneu traseiro<input class="field" id="bRt" value="${esc(b?.rear_tire_size || '')}" placeholder="130/70-18"></label></div>
+      <div class="two"><label class="lab">Motor<select class="field" id="bPower">${[['combustion', 'A combustão'], ['electric', 'Elétrica'], ['hybrid', 'Híbrida']].map(([k, l]) => `<option value="${k}" ${k === (b?.powertrain || 'combustion') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="lab">Bateria (kWh)<input class="field" id="bBat" inputmode="decimal" value="${b?.battery_kwh ?? ''}"></label></div>
+      <label class="lab">Uso<select class="field" id="bUse"><option value="personal" ${b?.use_mode !== 'work' ? 'selected' : ''}>Pessoal</option><option value="work" ${b?.use_mode === 'work' ? 'selected' : ''}>Trabalho (registrar receitas)</option></select></label>
       <p class="hint" id="fMsg" role="status" style="margin:0"></p>
       <button class="btn" type="submit">${b ? 'Salvar' : 'Cadastrar'}</button>
-      ${b ? '<button class="btn ghost" type="button" id="bArch">Tirar da garagem</button>' : ''}
+      ${b ? '<div id="bDrivers"></div><button class="btn ghost" type="button" id="bArch">Tirar da garagem</button>' : '<button class="btn ghost" type="button" id="bJoin">Tenho um código de convite</button>'}
     </form>`);
+    if (b) driversBox(b); else $('#bJoin').onclick = joinSheet;
     $('#fForm').onsubmit = async ev => {
       ev.preventDefault();
       if (!val('bNick')) return say('Dê um apelido para a moto.');
       const tank = C.num(val('bTank')); if (tank != null && tank <= 0) return say('O tanque precisa ser maior que zero.');
-      const row = { nickname: val('bNick'), make: val('bMake') || null, model: val('bModel') || null, year: C.num(val('bYear')) || null, engine_cc: C.num(val('bCc')) || null, tank_liters: tank || null, initial_odometer: C.num(val('bOdo')) || 0, oil_spec: val('bOil') || null, front_tire_size: val('bFt') || null, rear_tire_size: val('bRt') || null };
+      const row = { nickname: val('bNick'), make: val('bMake') || null, model: val('bModel') || null, year: C.num(val('bYear')) || null, engine_cc: C.num(val('bCc')) || null, tank_liters: tank || null, initial_odometer: C.num(val('bOdo')) || 0, oil_spec: val('bOil') || null, front_tire_size: val('bFt') || null, rear_tire_size: val('bRt') || null, powertrain: val('bPower'), battery_kwh: C.num(val('bBat')) || null, use_mode: val('bUse') };
       const r = b ? await sb.from('bikes').update(row).eq('id', b.id) : await sb.from('bikes').insert({ id: uuid(), user_id: me.id, ...row }).select().single();
       if (r.error) return say('Não foi possível salvar: ' + r.error.message);
       if (!b) g.bikeId = r.data.id;
@@ -476,7 +627,10 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       `<div class="empty"><b>Nenhum lembrete</b><p>Avisos por km ou por data: óleo, corrente, revisão, seguro, IPVA.</p><button class="btn ghost" id="gPlan">Usar plano sugerido</button><p class="hint" style="margin-top:8px">Intervalos comuns para motos. Confira no manual da sua.</p></div>`}
       <button class="btn" id="gNewRem" style="margin-top:8px">Novo lembrete</button></div>`;
     bindRem();
-    $('#gNewRem').onclick = () => reminderForm(null);
+    const owner = bike().user_id === me.id;
+    // motorista vê e marca como feito; criar e apagar lembrete é com o dono
+    if (!owner) { $('#gNewRem').remove(); $('#gPlan')?.remove(); }
+    else $('#gNewRem').onclick = () => reminderForm(null);
     const plan = $('#gPlan'); if (plan) plan.onclick = async () => {
       const now = new Date().toISOString();
       await sb.from('reminders').insert(C.PLAN.map(p => ({ id: uuid(), user_id: me.id, bike_id: g.bikeId, title: p.title, service_item: p.service_item, every_km: p.every_km || null, every_days: p.every_days || null, ...C.nextDue(p, odo ?? 0, now) })));
@@ -517,6 +671,9 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
     const now = new Date();
     const from = g.period === '12m' ? new Date(now.getFullYear(), now.getMonth() - 11, 1) : g.period === 'year' ? new Date(now.getFullYear(), 0, 1) : null;
     const s = C.stats(g.entries, segs(), { from });
+    const inRange = x => !from || new Date(x.occurred_at) >= from;
+    const ev = C.validKmpl(C.segments(fuels().filter(f => f.electric && inRange(f)))), kwh = C.median(ev);
+    const showInc = s.income > 0 || bike().use_mode === 'work';
     const periods = [['12m', '12 meses'], ['year', 'Este ano'], ['all', 'Tudo']];
     // meses do período (no "Tudo", agrupa por trimestre quando passa de 18 meses)
     const keys = Object.keys(s.byMonth).sort();
@@ -552,9 +709,13 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       <div class="tiles" style="margin-top:8px">
         <div class="tile"><span>Custo total</span><b>${money(s.total)}</b><small>${n0(s.distance)} km rodados</small></div>
         <div class="tile"><span>Custo por km</span><b>${s.perKm != null ? money(s.perKm) : '–'}</b><small>${s.kmPerDay != null ? C.fmt(s.kmPerDay, 0) + ' km por dia' : ''}</small></div>
-        <div class="tile"><span>Consumo</span><b>${s.kmpl ? C.fmt(s.kmpl, 1) + ' km/L' : '–'}</b><small>${s.segments ? `mediana de ${s.segments - s.excludedSegments} trechos` : 'precisa de 2 tanques cheios'}</small></div>
+        ${bike().powertrain === 'electric' ? '' : `<div class="tile"><span>Consumo</span><b>${s.kmpl ? C.fmt(s.kmpl, 1) + ' km/L' : '–'}</b><small>${s.segments ? `mediana de ${s.segments - s.excludedSegments} trechos` : 'precisa de 2 tanques cheios'}</small></div>`}
+        ${bike().powertrain !== 'combustion' || ev.length ? `<div class="tile"><span>Consumo elétrico</span><b>${kwh ? C.fmt(kwh, 1) + ' km/kWh' : '–'}</b><small>${ev.length ? `mediana de ${ev.length} recargas` : 'precisa de 2 cargas completas'}</small></div>` : ''}
         <div class="tile"><span>Custo por dia</span><b>${s.perDay != null ? money(s.perDay) : '–'}</b><small>${s.days ? s.days + ' dias' : ''}</small></div>
+        ${showInc ? `<div class="tile"><span>Receita</span><b>${money(s.income)}</b><small>${s.distance && s.income ? money(s.income / s.distance) + ' por km' : ''}</small></div>
+        <div class="tile"><span>Saldo</span><b style="color:${s.balance < 0 ? 'var(--crit)' : 'var(--ok)'}">${money(s.balance)}</b><small>receita menos custo</small></div>` : ''}
       </div>
+      ${Object.keys(s.byUser).length > 1 ? `<div class="chart"><b style="font:600 14px var(--f-body)">Custo por motorista</b><table class="gt"><thead><tr><th scope="col">Motorista</th><th scope="col">Custo</th><th scope="col">Parte</th></tr></thead><tbody>${Object.entries(s.byUser).sort((a, z) => z[1] - a[1]).map(([u, v]) => `<tr><td>${esc(u === me.id ? 'Você' : g.names[u] || 'Motorista')}</td><td>${money(v)}</td><td>${s.total ? Math.round(v / s.total * 100) : 0}%</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${s.errors ? `<div class="flag error" style="margin-top:10px"><span style="color:var(--crit)">${svg('alert')}</span><span>${s.errors > 1 ? s.errors + ' registros com erro estão fora dos totais até serem corrigidos.' : '1 registro com erro está fora dos totais até ser corrigido.'} <button class="linkbtn" id="gReview">Revisar</button></span></div>` : ''}
       <div class="chart"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font:600 14px var(--f-body)">Gasto por ${q ? 'trimestre' : 'mês'}</b><button class="linkbtn" id="gTable" aria-expanded="false">Ver tabela</button></div>
         ${buckets.length ? `<svg viewBox="0 0 ${W} ${H}" aria-label="Gráfico de gasto por período e categoria"><line x1="0" x2="${W}" y1="${H - P}" y2="${H - P}" stroke="var(--line)"/>${bars}${axis}</svg>` : '<p class="hint" style="margin:10px 0 0">Sem gastos no período.</p>'}
@@ -582,7 +743,7 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
       const tank = target?.tank_liters || parsed.vehicle?.tank_liters;
       const known = new Set(g.entries.map(e => e.external_ref).filter(Boolean));
       const fresh = parsed.fuels.filter(f => !known.has(f.external_ref));
-      const checked = C.validateAll([...fuels(), ...fresh.map(f => ({ ...f, id: 'new:' + f.external_ref, occurred_at: new Date(f.occurred_at).toISOString() }))], { tank_liters: tank }).filter(f => String(f.id).startsWith('new:'));
+      const checked = C.validateAll([...fuels(), ...fresh.map(f => ({ ...f, electric: f.fuel === 'electric', id: 'new:' + f.external_ref, occurred_at: new Date(f.occurred_at).toISOString() }))], { tank_liters: tank, battery_kwh: target?.battery_kwh }).filter(f => String(f.id).startsWith('new:'));
       const errs = checked.filter(f => f.flags.some(x => x.severity === 'error')).length, warns = checked.filter(f => !f.flags.some(x => x.severity === 'error') && f.flags.length).length;
       $('#iPrev').innerHTML = `<div class="tile"><span>${esc([parsed.vehicle?.model, parsed.vehicle?.tank_liters ? C.fmt(parsed.vehicle.tank_liters, 1) + ' L de tanque' : ''].filter(Boolean).join(' · ') || 'Arquivo lido')}</span>
         <b>${fresh.length} abastecimentos novos</b><small>${parsed.fuels.length - fresh.length ? (parsed.fuels.length - fresh.length) + ' já estavam aqui · ' : ''}${errs} para revisar · ${warns} com alerta</small></div>
@@ -599,15 +760,20 @@ table.gt th,table.gt td{padding:6px 4px;border-bottom:1px solid var(--line);text
           g.bikeId = bikeId;
         }
         for (const name of [...new Set(checked.map(f => f.station).filter(Boolean))]) await stationId(name);
-        const heads = [], dets = [];
+        const heads = [], dets = [], parts = [];
         for (const f of checked) {
           const id = uuid();
           heads.push({ id, user_id: me.id, bike_id: bikeId, kind: 'fuel', occurred_at: f.occurred_at, odometer: f.odometer, total_amount: f.total || 0, discount_amount: f.discount || 0, payment: f.payment, notes: f.notes, validation_flags: f.flags, source: 'import_csv', external_ref: f.external_ref });
-          dets.push({ entry_id: id, fuel: f.fuel === 'electric' ? 'other' : f.fuel, price_per_liter: f.price || null, liters: f.liters || null, full_tank: f.full_tank, missed_previous: false, station_id: g.stations.find(s => s.name === f.station)?.id || null });
+          const ev = f.fuel === 'electric', stn = g.stations.find(s => s.name === f.station)?.id || null;
+          dets.push(ev ? { entry_id: id, fuel: 'electric', energy_kwh: f.liters || null, price_per_kwh: f.price || null, battery_start_pct: f.battery_start_pct, battery_end_pct: f.battery_end_pct, charge_minutes: f.charge_minutes, full_tank: f.full_tank, missed_previous: false, station_id: stn }
+            : { entry_id: id, fuel: f.fuel, price_per_liter: f.price || null, liters: f.liters || null, full_tank: f.full_tank, missed_previous: false, station_id: stn });
+          if (f.parts) parts.push(...f.parts.map(p => ({ id: uuid(), entry_id: id, fuel: p.fuel === 'electric' ? 'other' : p.fuel, price_per_liter: p.price_per_liter || null, liters: p.liters || null, amount: p.amount || 0 })));
         }
         for (let i = 0; i < heads.length; i += 200) {
           let r = await sb.from('entries').insert(heads.slice(i, i + 200));
           if (!r.error) r = await sb.from('fuel_entries').insert(dets.slice(i, i + 200));
+          const ids = new Set(heads.slice(i, i + 200).map(h => h.id)), ps = parts.filter(p => ids.has(p.entry_id));
+          if (!r.error && ps.length) r = await sb.from('fuel_entry_parts').insert(ps);
           if (r.error) { say('Parou no meio: ' + r.error.message + '. Rode de novo: o que já entrou não duplica.'); await loadBikes(); await loadBike(); render(); return; }
         }
         await loadBikes(); await loadBike(); await refreshFlags();
