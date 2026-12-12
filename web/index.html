@@ -178,7 +178,7 @@ a{color:var(--accent)}
     <a href="https://rotaclima.app/precos" target="_blank" rel="noopener">Preços</a>
     <a href="https://rotaclima.app/pedagios" target="_blank" rel="noopener">Pedágios da rota</a>
     <a href="https://rotaclima.app/instalar" target="_blank" rel="noopener">Instalar no celular</a>
-    <span style="flex-basis:100%">Previsões de exemplo nesta versão · contas e roteiros salvos de verdade</span>
+    <span style="flex-basis:100%">Previsão do tempo por Open-Meteo · contas e roteiros salvos na sua conta</span>
   </nav>
 </section>
 
@@ -361,15 +361,69 @@ function openSearch(){show('search');renderSuggest('');setTimeout(()=>$('#fDest'
 $('#openSearch').onclick=openSearch;
 $('#addStop').onclick=()=>{const i=document.createElement('input');i.className='field';i.placeholder='Parada';i.setAttribute('aria-label','Parada');$('#fDest').before(i);i.focus()};
 function allSuggest(){return [...['rastro','serpente','graciosa','riosantos'].map(id=>({id,t:ROUTES[id].sub,s:ROUTES[id].t})),...Object.keys(CITY).map(k=>({id:CITY[k].id,t:k.split(' → ')[1],s:k}))]}
-function renderSuggest(raw){const q=raw.toLowerCase();const list=allSuggest().filter(x=>!q||(x.t+x.s).toLowerCase().includes(q));
- $('#suggest').innerHTML=list.length?list.map(x=>`<button class="row" data-route="${x.id}"><span class="bubble">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${x.t}</span><span class="s">${x.s}</span></span>${svg('chev','ic end')}</button>`).join(''):`<div class="empty pad"><b>Nada encontrado para “${raw.replace(/[<>&"]/g,'')}”</b><p>Confira a grafia ou tente outra cidade. Neste protótipo há rotas de exemplo para:</p><div class="chips">${['Urubici','Morretes','Santos','Maresias'].map(c=>`<button class="chip" data-try="${c}">${c}</button>`).join('')}</div></div>`}
+function renderSuggest(raw){const q=raw.toLowerCase();const list=allSuggest().filter(x=>!q||(x.t+x.s).toLowerCase().includes(q));searchPlaces(raw);
+ $('#suggest').innerHTML='<div id="places" aria-live="polite"></div>'+(list.length?list.map(x=>`<button class="row" data-route="${x.id}"><span class="bubble">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${x.t}</span><span class="s">${x.s}</span></span>${svg('chev','ic end')}</button>`).join(''):`<div class="empty pad"><b>Nada encontrado para “${raw.replace(/[<>&"]/g,'')}”</b><p>Confira a grafia ou tente outra cidade. Neste protótipo há rotas de exemplo para:</p><div class="chips">${['Urubici','Morretes','Santos','Maresias'].map(c=>`<button class="chip" data-try="${c}">${c}</button>`).join('')}</div></div>`)}
 $('#fDest').oninput=e=>renderSuggest(e.target.value);
-$('#suggest').addEventListener('click',e=>{const t=e.target.closest('[data-try]');if(!t)return;$('#fDest').value=t.dataset.try;renderSuggest(t.dataset.try)});
+
+/* rotas digitadas: lugares (Open-Meteo Geocoding), traçado (OSRM) e pontos a cada trecho */
+const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let places=[],placeT,placeSeq=0,userSeq=0;
+async function geocode(q,count=5){
+ const res=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=${count}&language=pt&format=json`);
+ if(!res.ok)throw new Error('HTTP '+res.status);const j=await res.json();
+ return (j.results||[]).filter(x=>isFinite(x.latitude)&&isFinite(x.longitude)).map(x=>({name:x.name,lat:x.latitude,lon:x.longitude,area:[x.admin1,x.country_code==='BR'?'':x.country].filter(Boolean).join(', ')}));
+}
+function placeMsg(html){const el=$('#places');if(el)el.innerHTML=html}
+function searchPlaces(raw){
+ clearTimeout(placeT);const q=raw.trim(),seq=++placeSeq;places=[];if(q.length<3)return;
+ placeT=setTimeout(async()=>{let list=[];try{list=await geocode(q)}catch(_){return}
+  if(seq!==placeSeq||!list.length)return;places=list;$('#suggest .empty')?.remove();
+  placeMsg(`<h2 class="label pad">Lugares</h2>`+list.map((x,i)=>`<button class="row" data-place="${i}"><span class="bubble">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${escH(x.name)}</span><span class="s">${escH(x.area||'Destino')}</span></span>${svg('chev','ic end')}</button>`).join(''))},350);
+}
+const toRad=d=>d*Math.PI/180;
+const hav=(a,b)=>{const R=6371,dLa=toRad(b[1]-a[1]),dLo=toRad(b[0]-a[0]),h=Math.sin(dLa/2)**2+Math.cos(toRad(a[1]))*Math.cos(toRad(b[1]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function myPos(){return new Promise((ok,no)=>{if(state.here)return ok(state.here);if(!navigator.geolocation)return no();try{navigator.geolocation.getCurrentPosition(p=>ok(state.here={lat:p.coords.latitude,lon:p.coords.longitude}),no,{timeout:6000})}catch(_){no()}})}
+async function trace(ws){
+ // ws: [{name,lat,lon}] com origem, paradas e destino. Tenta o OSRM; sem ele, usa linha reta com desvio de 25%.
+ try{const c=ws.map(w=>`${w.lon.toFixed(5)},${w.lat.toFixed(5)}`).join(';');
+  const res=await fetch(`https://router.project-osrm.org/route/v1/driving/${c}?overview=simplified&geometries=geojson`);if(!res.ok)throw 0;
+  const j=await res.json();const r=j.routes&&j.routes[0];if(j.code!=='Ok'||!r||!r.geometry||r.geometry.coordinates.length<2)throw 0;
+  let acc=0;const legs=(r.legs||[]).map(l=>acc+=l.distance/1000);
+  return {line:r.geometry.coordinates,km:r.distance/1000,min:r.duration/60,legs,approx:false}}
+ catch(_){const line=ws.map(w=>[w.lon,w.lat]);let acc=0;const legs=line.slice(1).map((p,i)=>acc+=hav(line[i],p)*1.25);
+  return {line,km:acc,min:acc/75*60,legs,approx:true}}
+}
+function sampleLine(line,totalKm,targets){
+ const cum=[0];for(let i=1;i<line.length;i++)cum.push(cum[i-1]+hav(line[i-1],line[i]));const k=cum[cum.length-1]/totalKm||1;
+ return targets.map(t=>{const d=t*k;let i=1;while(i<cum.length-1&&cum[i]<d)i++;const seg=cum[i]-cum[i-1]||1,f=Math.min(1,Math.max(0,(d-cum[i-1])/seg));
+  return [line[i-1][1]+(line[i][1]-line[i-1][1])*f,line[i-1][0]+(line[i][0]-line[i-1][0])*f]});
+}
+/* registra uma rota nova em ROUTES; pts = [nome, km, alt, lat, lon] */
+function addRoute({t,km,min,pts,approx}){const id='u'+(++userSeq);ROUTES[id]={t,sub:'',km:Math.max(1,Math.round(km)),min:Math.max(1,Math.round(min)),pts,hot:Math.floor(pts.length/2),custom:true,approx:!!approx};return id}
+function openRouteKey(id){const b=document.createElement('button');b.dataset.route=id;b.hidden=true;document.body.append(b);b.click();b.remove()}
+async function buildRoute(dest){
+ const fail=m=>placeMsg(`<p class="hint pad" role="alert">${m}</p>`);
+ placeMsg('<p class="hint pad">Montando a rota…</p>');
+ const oTxt=$('#fOrigin').value.trim();let o;
+ if(!oTxt){$('#fOrigin').focus();return fail('Digite a cidade de origem.')}
+ if(oTxt==='Minha localização'){try{const p=await myPos();o={name:'Minha localização',...p}}catch(_){placeMsg('');return askLocation()}}
+ else{try{o=(await geocode(oTxt,1))[0]}catch(_){}if(!o)return fail(`Não achamos a origem “${escH(oTxt)}”. Confira a grafia.`)}
+ const stops=[];for(const inp of document.querySelectorAll('#v-search input[aria-label="Parada"]')){const v=inp.value.trim();if(!v)continue;let s;try{s=(await geocode(v,1))[0]}catch(_){}if(!s)return fail(`Não achamos a parada “${escH(v)}”.`);stops.push(s)}
+ const ws=[o,...stops,dest];const tr=await trace(ws);
+ if(tr.km<1)return fail('Origem e destino são o mesmo lugar.');
+ const n=Math.min(8,Math.max(3,Math.round(tr.km/60)+2));
+ const marks=[{km:0,w:o},...stops.map((s,i)=>({km:tr.legs[i]??tr.km*(i+1)/(stops.length+1),w:s})),{km:tr.km,w:dest}];
+ const even=[...Array(n)].map((_,i)=>i*tr.km/(n-1)).slice(1,-1).filter(k=>marks.every(m=>Math.abs(m.km-k)>tr.km/(n*2)));
+ const pos=sampleLine(tr.line,tr.km,even);
+ const pts=[...marks.map(m=>[m.w.name,Math.round(m.km),0,m.w.lat,m.w.lon]),...even.map((k,i)=>['Na estrada',Math.round(k),0,+pos[i][0].toFixed(4),+pos[i][1].toFixed(4)])].sort((a,b)=>a[1]-b[1]);
+ placeMsg('');openRouteKey(addRoute({t:`${o.name} → ${dest.name}`,km:tr.km,min:tr.min,pts,approx:tr.approx}));
+}
+$('#suggest').addEventListener('click',e=>{const pl=e.target.closest('[data-place]');if(pl){const d=places[+pl.dataset.place];if(d)buildRoute(d);return}const t=e.target.closest('[data-try]');if(!t)return;$('#fDest').value=t.dataset.try;renderSuggest(t.dataset.try)});
 function askLocation(onOk){
  const denied=()=>{sheet(`<h3>Localização desligada</h3><p>Sem a sua localização, o Cruisin’ não sabe de onde você sai. Ative nas configurações do navegador ou digite a cidade de origem.</p><button class="btn" id="locRetry">Tentar de novo</button><div style="height:8px"></div><button class="btn ghost" id="locType">Digitar origem</button>`);
   $('#locRetry').onclick=()=>{closeSheet();askLocation(onOk)};$('#locType').onclick=()=>{closeSheet();show('search');renderSuggest('');$('#fOrigin').value='';$('#fOrigin').placeholder='Cidade de origem';$('#fOrigin').focus()}};
  if(!navigator.geolocation)return denied();
- try{navigator.geolocation.getCurrentPosition(()=>{$('#fOrigin').value='Minha localização';onOk&&onOk()},denied,{timeout:6000})}catch(_){denied()}
+ try{navigator.geolocation.getCurrentPosition(pos=>{state.here={lat:pos.coords.latitude,lon:pos.coords.longitude};$('#fOrigin').value='Minha localização';onOk&&onOk()},denied,{timeout:6000})}catch(_){denied()}
 }
 $('#locChip').onclick=()=>askLocation(()=>{$('#locChip').classList.add('on')});
 $('#useLoc').onclick=()=>askLocation();
@@ -390,7 +444,7 @@ function renderResult(){
  const best=sc.reduce((a,x)=>x.risk<a.risk?x:a,sc[0]);
  $('#rTitle').textContent=r.t;
  const real=f[0]&&f[0].real,wc=WX[state.route];
- $('#rNote').innerHTML=(real?`Previsão por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, atualizada às ${new Date(wc.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`:wc&&!wc.ok?'Não deu para buscar a previsão real agora. Mostrando uma previsão de exemplo.':'Previsão de exemplo para esta data.')+' Os roteiros que você salva ficam na sua conta.';
+ $('#rNote').innerHTML=(real?`Previsão por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, atualizada às ${new Date(wc.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`:wc&&!wc.ok?'Não deu para buscar a previsão real agora. Mostrando uma previsão de exemplo.':'Previsão de exemplo para esta data.')+(r.approx?' Trajeto aproximado: o serviço de rotas não respondeu.':'')+' Os roteiros que você salva ficam na sua conta.';
  const c=conf(WHEN[state.when].h);
  $('#rMeta').innerHTML=`${WHEN[state.when].l.replace('Saindo agora','Hoje')} · saída ${hm(state.dep)} · ${D(r.km)} · ${Math.floor(r.min/60)}h${String(r.min%60).padStart(2,'0')} · <span style="color:${c[3]}">${c[0]}</span>`;
  $('#rLvl').innerHTML=`<i class="dot" style="background:${lv[1]}"></i><span style="color:${lv[2]}">Risco ${lv[0].toLowerCase()} · ${worst.risk.toFixed(1).replace('.',',')}/10</span>`;
@@ -415,7 +469,10 @@ function renderResult(){
 
 renderClassics();renderTools();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="vendor/supabase.min.js"></script>
 <script src="app.js"></script>
+<script src="garage-core.js"></script>
+<script src="garage.js"></script>
+<script src="rides.js"></script>
 </body>
 </html>

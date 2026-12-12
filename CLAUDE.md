@@ -8,10 +8,15 @@ Direção de design **A — "Para onde primeiro"**: destino no topo, Casa/Trabal
 A previsão vem do **Open-Meteo** (sem chave, até 16 dias), consultada no navegador para as coordenadas de cada ponto da rota e cruzada com o horário em que a moto passa ali. Se a API falhar, o app mostra a previsão de exemplo (simulada) com um aviso.
 
 ## Estrutura
-- `web/index.html`: marcação, CSS base e JS principal (previsão Open-Meteo com cache de 30 min e simulação de reserva, telas home/busca/resultado, folhas, estados).
+- `web/index.html`: marcação, CSS base e JS principal (previsão Open-Meteo com cache de 30 min e simulação de reserva, rotas digitadas com geocodificação e OSRM, telas home/busca/resultado, folhas, estados).
+- `web/vendor/`: supabase-js 2.45.4 (UMD) servido localmente, sem CDN.
 - `web/app.js`: camada de dados Supabase (login, preferências, roteiros, rotas clássicas, contatos SOS, comboio com chat em tempo real).
-- `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia o app.js). É o `dist/` que vai para a Vercel.
-- `qa/run.js` + `qa/mock-supabase.js`: 31 testes Playwright com Supabase e Open-Meteo simulados e checagem axe. Por padrão a API de clima é bloqueada nos testes, então eles usam a previsão de exemplo, que é determinística.
+- `web/garage-core.js`: regras da garagem sem interface (consumo cheio a cheio, validação que explica, lembretes, painel, leitura de CSV). Roda no navegador e no Node.
+- `web/rides.js`: rolês com GPS (grava com a tela aberta, retoma após recarregar), checklist pré-viagem, botão "Rolê nesta rota" no resultado e "Começar rolê com o grupo" no comboio (compartilha posição em convoy_members).
+- `web/garage.js`: tela "Minha garagem" (motos, abastecimento, manutenção, despesas, lembretes, painel, importar e exportar CSV). Carrega depois do app.js e reaproveita `sb`, `me`, `sheet` e `show`.
+- `scripts/build.mjs`: gera `dist/` (regenera o CSS do KoDS, embute kods.css e theme.css no index.html, minifica e copia os scripts e web/vendor/). É o `dist/` que vai para a Vercel.
+- `qa/run.js` + `qa/mock-supabase.js`: testes Playwright com Supabase, Open-Meteo e OSRM simulados e checagem axe. Por padrão a API de clima é bloqueada nos testes, então eles usam a previsão de exemplo, que é determinística.
+- `qa/core.test.js`: testes de unidade das regras da garagem (`node --test qa/*.test.js`). `qa/fixtures/` só tem dados fictícios; nunca commitar o CSV real do Kodato.
 - `supabase/migrations/*.sql` + `supabase/seed.sql`: esquema aplicado no projeto remoto (RLS em todas as tabelas).
 - `docs/`: imagens do redesign e a memória do projeto.
 
@@ -21,14 +26,19 @@ npm install
 npx playwright install chromium
 npm run dev        # servidor local de web/ em http://localhost:5173
 npm run build      # web/ -> dist/
-npm test           # build + 31 testes de interface (esperado: 31/31)
+npm test           # unidade + build + testes de interface (esperado: tudo passando; a API de clima é simulada)
+PW_CHROMIUM=/caminho/do/chrome npm test   # usa um Chrome já instalado em vez do baixado pelo Playwright
 npm run serve      # serve dist/ em http://localhost:4173
 ```
 
 ## Serviços
-- **Vercel:** https://cruisin-koda-pro.vercel.app, time "Projetos Koda" (koda-pro), projeto `cruisin`. Produção pública; prévias com login da Vercel. Deploy: `npx vercel deploy dist --prod` (ou pelo MCP da Vercel enviando `dist/index.html` e `dist/app.js`).
+- **Vercel:** https://cruisin-koda-pro.vercel.app, time "Projetos Koda" (koda-pro), projeto `cruisin`. Produção pública; prévias com login da Vercel. Deploy: `npx vercel deploy dist --prod` (ou pelo MCP da Vercel enviando todos os arquivos de `dist/`).
 - **Supabase:** projeto `cruisin`, ref `geutbqxrvjuosyqxywhp`, org koda-projects, região São Paulo. URL e chave publicável estão no topo de `web/app.js` (chave publicável é pública por design; a segurança vem do RLS).
   - Tabelas: profiles, preferences, sos_contacts, routes, route_forecasts, classic_routes, convoys, convoy_members, messages, admins.
+  - Garagem: bikes, stations, entries (+ fuel_entries, service_entries/service_items, expense_entries), reminders, trips/trip_points, checklist_templates/checklist_runs, attachments. Views fuel_segments, monthly_costs, bike_stats (security_invoker). RLS por user_id.
+  - Extras (migração income_fleet_ev_multifuel): receitas (`entry_kind` 'income' + income_entries, `bikes.use_mode`), recarga elétrica (`fuel_entries.energy_kwh/price_per_kwh/charge_type`, `bikes.powertrain/battery_kwh`; no front, `liters`/`price` de uma recarga carregam kWh e R$/kWh), vários combustíveis (`fuel_entry_parts`) e frota (`bike_members`, `bikes.invite_code`, RPC `join_bike(code)`, helpers `private.can_access_bike/is_bike_owner/shares_bike`). Motorista lê a moto e o histórico, grava/edita só o que registrou; lembretes: motorista lê e marca feito, dono cria/apaga.
+  - Registros com `validation_flags` de severidade `error` ficam fora dos totais; `ack` = a pessoa confirmou que está certo.
+  - Os 90 abastecimentos importados em 07/12/2026 estão num user_id provisório (…c0da). Quando o Kodato criar a conta, trocar pelo id real (ou reimportar o CSV pela tela).
   - Helpers `security definer` ficam no schema `private` (`private.is_convoy_member`, `private.is_admin`). RPC pública: `join_convoy(code)`, só para logados.
   - Realtime ligado em messages e convoy_members.
   - Auth: e-mail e senha com confirmação por e-mail. Na tela de login também há Google, Facebook (OAuth) e WhatsApp (código por telefone, `signInWithOtp` com `channel: 'whatsapp'`, só funciona com Twilio ou Twilio Verify). O app lê `/auth/v1/settings` e, se o provedor estiver desligado no painel, mostra o aviso "ainda não está ativo". Os três estão **desligados** até o Koda configurar (ver `docs/login-social.md`).
@@ -62,6 +72,6 @@ O visual vem do **KoDS** (Koda Design System), artefato "KoDS" na conta claude.a
 - [ ] Login com Google: (1) Supabase → URL Configuration: Site URL `https://cruisin-koda-pro.vercel.app` e Redirect `https://cruisin-koda-pro.vercel.app/**`; (2) Google Cloud (marioluiskodato@gmail.com): projeto "Cruisin", tela de consentimento externa, cliente OAuth Web com redirect `https://geutbqxrvjuosyqxywhp.supabase.co/auth/v1/callback`; (3) Supabase → Providers → Google: colar ID e chave secreta.
 - [ ] Promover a conta de admin quando existir.
 - [x] Ligar API de previsão do tempo real (Open-Meteo). Uso gratuito só não comercial: se o Cruisin’ for comercial, precisa do plano pago com chave.
-- [ ] Rotas digitadas livremente (geocodificação e traçado real); hoje só as rotas cadastradas em `ROUTES`/`CITY` têm coordenadas.
+- [x] Rotas digitadas livremente: lugares pelo Open-Meteo Geocoding, traçado pelo servidor público de demonstração do OSRM (sem garantia, limite de 1 pedido/s). Para produção, trocar por um serviço de rotas próprio ou pago. A rota digitada é salva com os pontos em `routes.stops`.
 - [ ] SOS no Figma para #DC2626; renomear o arquivo do Figma para "Cruisin".
 - [ ] Reativar `lideranca-agil-estudos` no Supabase quando precisar (está pausado para liberar vaga).
