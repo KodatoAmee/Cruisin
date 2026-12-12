@@ -85,6 +85,21 @@
   "ok": true
  },
  {
+  "id": "T11d",
+  "name": "Facebook e WhatsApp avisam quando ainda não estão ativos",
+  "ok": true
+ },
+ {
+  "id": "T11e",
+  "name": "WhatsApp: número inválido, código errado, reenvio e entrada com código certo",
+  "ok": true
+ },
+ {
+  "id": "T11f",
+  "name": "Google e Facebook ativos chamam o login social com volta para o app",
+  "ok": true
+ },
+ {
   "id": "T12",
   "name": "Logado: salvar roteiro aparece em Meus roteiros",
   "ok": true
