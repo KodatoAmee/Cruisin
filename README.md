@@ -1,6 +1,6 @@
 # Cruisin’
 
-Previsão do tempo no km e no minuto da sua rota, para quem anda de moto. Redesign do rotaclima.app.
+Previsão do tempo no km e no minuto da sua rota, para quem anda de moto.
 
 - App no ar: https://cruisin-koda-pro.vercel.app
 - Front estático (HTML + JS) com Supabase (Auth, Postgres com RLS, Realtime) e previsão do tempo do Open-Meteo.

@@ -173,13 +173,7 @@ a{color:var(--accent)}
   <div id="classics"></div>
   <h2 class="label pad">Na estrada</h2>
   <div class="tools pad" id="tools"></div>
-  <nav class="foot pad" aria-label="Links">
-    <a href="https://rotaclima.app/como-funciona" target="_blank" rel="noopener">Como funciona</a>
-    <a href="https://rotaclima.app/precos" target="_blank" rel="noopener">Preços</a>
-    <a href="https://rotaclima.app/pedagios" target="_blank" rel="noopener">Pedágios da rota</a>
-    <a href="https://rotaclima.app/instalar" target="_blank" rel="noopener">Instalar no celular</a>
-    <span style="flex-basis:100%">Previsões de exemplo nesta versão · contas e roteiros salvos de verdade</span>
-  </nav>
+  <p class="foot pad">Previsão do tempo pelo Open-Meteo · contas e roteiros salvos de verdade</p>
 </section>
 
 <!-- BUSCA -->
@@ -323,12 +317,12 @@ function renderClassics(){
  $('#classics').innerHTML=['rastro','serpente','graciosa','riosantos'].map(id=>{const r=ROUTES[id];return `<button class="row" data-route="${id}"><span class="bubble">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${r.sub}</span><span class="s">${r.t.replace('Rio de Janeiro → Santos','Rio ⇄ Santos')}</span></span>${svg('chev','ic end')}</button>`}).join('');
 }
 const TOOLS=[
- ['sun','Bate-e-Volta','Asfalto seco em ~120 km','bate','Verifica 8 direções num raio de ~120 km, das 08h às 18h, e marca cada destino como pista seca, instável ou evitar.','https://rotaclima.app/'],
- ['radar','Copiloto de Bolso','Alertas por voz','copiloto','Olha 10 km à frente pelo GPS e avisa por voz sobre chuva, vento, neblina, radares e pedágios.','https://rotaclima.app/copiloto'],
- ['group','Comboio','Grupo no mapa','comboio','Cada integrante aparece no mapa com posição atualizada a cada minuto. O link é compartilhado por WhatsApp.','https://rotaclima.app/comboio'],
- ['gpx','Importar GPX','Sua trilha exata','gpx','Analisa a trilha exata do arquivo, com clima hora a hora, postos e alertas.','https://rotaclima.app/'],
- ['rain','Chuva hoje','Previsão de hoje','chuva','Veja onde chove hoje perto de você.','https://rotaclima.app/'],
- ['buoy','Suporte na Estrada','Ajuda na estrada','suporte','Ajuda para quando algo dá errado na viagem.','https://rotaclima.app/suporte']];
+ ['sun','Bate-e-Volta','Asfalto seco em ~120 km','bate','Verifica 8 direções num raio de ~120 km, das 08h às 18h, e marca cada destino como pista seca, instável ou evitar.'],
+ ['radar','Copiloto de Bolso','Alertas por voz','copiloto','Olha 10 km à frente pelo GPS e avisa por voz sobre chuva, vento, neblina, radares e pedágios.'],
+ ['group','Comboio','Grupo no mapa','comboio','Cada integrante aparece no mapa com posição atualizada a cada minuto. O link é compartilhado por WhatsApp.'],
+ ['gpx','Importar GPX','Sua trilha exata','gpx','Analisa a trilha exata do arquivo, com clima hora a hora, postos e alertas.'],
+ ['rain','Chuva hoje','Previsão de hoje','chuva','Veja onde chove hoje perto de você.'],
+ ['buoy','Suporte na Estrada','Ajuda na estrada','suporte','Ajuda para quando algo dá errado na viagem.']];
 function renderTools(){$('#tools').innerHTML=TOOLS.map((t,i)=>`<button class="tool" data-tooli="${i}">${svg(t[0])}<b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}
 
 /* folhas */
@@ -346,11 +340,10 @@ function openWhen(){
 }
 $('#whenChip').onclick=openWhen;
 
-$('#sosBtn').onclick=()=>sheet(`<h3 style="color:var(--crit-text)">SOS Estrada</h3><p>No app real, este botão mostra suas coordenadas, liga para a emergência e avisa seu contato salvo. Números úteis:</p>
-<div class="sosnum"><span>SAMU</span><b>192</b></div><div class="sosnum"><span>Bombeiros</span><b>193</b></div><div class="sosnum"><span>PRF</span><b>191</b></div>
-<a class="btn" href="https://rotaclima.app/" target="_blank" rel="noopener">Abrir o app atual</a>`);
+$('#sosBtn').onclick=()=>sheet(`<h3 style="color:var(--crit-text)">SOS Estrada</h3><p>Em breve, este botão vai mostrar suas coordenadas, ligar para a emergência e avisar seu contato salvo. Números úteis:</p>
+<div class="sosnum"><span>SAMU</span><b>192</b></div><div class="sosnum"><span>Bombeiros</span><b>193</b></div><div class="sosnum"><span>PRF</span><b>191</b></div>`);
 
-$('#tools').onclick=e=>{const b=e.target.closest('[data-tooli]');if(!b)return;const t=TOOLS[+b.dataset.tooli];sheet(`<h3>${t[1]}</h3><p>${t[4]}</p><a class="btn" href="${t[5]}" target="_blank" rel="noopener">Abrir o app atual</a>`)};
+$('#tools').onclick=e=>{const b=e.target.closest('[data-tooli]');if(!b)return;const t=TOOLS[+b.dataset.tooli];sheet(`<h3>${t[1]}</h3><p>${t[4]}</p><p class="hint">Em breve no Cruisin’.</p>`)};
 document.querySelectorAll('[data-tool="casa"]').forEach(b=>b.onclick=()=>sheet(`<h3>Meu trajeto diário</h3><p>Cadastre casa e trabalho uma vez e veja a previsão do deslocamento com 1 toque.</p><div class="fields" style="margin-bottom:14px"><input class="field" id="hHome" placeholder="Endereço de casa"><input class="field" id="hWork" placeholder="Endereço do trabalho"></div><button class="btn" id="hSave">Salvar minha rotina</button>`)||($('#hSave').onclick=()=>{const h=$('#hHome').value.trim(),w=$('#hWork').value.trim();if(!h||!w){$('#hSave').textContent='Preencha os dois endereços';return}document.querySelectorAll('[data-tool="casa"] .s')[0].textContent=h;document.querySelectorAll('[data-tool="casa"] .s')[1].textContent=w;closeSheet()}));
 
 /* unidades */
