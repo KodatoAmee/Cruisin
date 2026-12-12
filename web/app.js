@@ -7,7 +7,11 @@ let me = null, prefs = null, myRoutes = [], chatSub = null;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ERR = m => {
-  if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Entrar com Google ainda não está ativo. Use e-mail e senha por enquanto.';
+  if (/phone provider|sms provider|Phone signups are disabled|Unsupported phone/i.test(m)) return 'Entrar com WhatsApp ainda não está ativo. Use outra opção por enquanto.';
+  if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Entrar com ' + (m.match(/facebook/i) ? 'Facebook' : 'Google') + ' ainda não está ativo. Use outra opção por enquanto.';
+  if (/Token has expired or is invalid|otp_expired|invalid otp/i.test(m)) return 'Código errado ou vencido. Confira os 6 dígitos ou peça outro.';
+  if (/phone.*(invalid|format)|invalid phone/i.test(m)) return 'Esse número não parece válido. Use DDD e número, por exemplo (11) 91234-5678.';
+  if (/access_denied|cancel/i.test(m)) return 'Você cancelou a entrada. Tente de novo quando quiser.';
   if (/rate limit|too many/i.test(m)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
   if (/valid email|invalid format/i.test(m)) return 'Esse e-mail não parece válido. Confira e tente de novo.';
   return ({
@@ -25,7 +29,13 @@ authCss.textContent = `.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;p
 .or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .pw{position:relative}.pw .field{padding-right:72px}
 .pw button{position:absolute;right:8px;top:8px;height:36px;padding:0 10px;border-radius:10px;font:600 13px var(--f-body);color:var(--muted)}
-.linkbtn{color:var(--accent);font:600 13px var(--f-body);text-decoration:underline;text-underline-offset:2px}`;
+.linkbtn{color:var(--accent-text);font:600 13px var(--f-body);text-decoration:underline;text-underline-offset:2px}
+.social{display:grid;gap:8px}
+.social .btn{justify-content:flex-start;padding:0 16px;gap:12px}
+.social .btn svg{width:20px;height:20px;flex:none}
+.social .btn span{flex:1;text-align:center;margin-right:32px}
+.code{letter-spacing:.4em;font-variant-numeric:tabular-nums}
+.row2{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}`;
 document.head.append(authCss);
 
 /* ---------- topo: botão de conta ---------- */
@@ -36,6 +46,84 @@ const unitBtn = $('#unitBtn'); unitBtn.replaceWith(topRight); topRight.append(un
 acct.onclick = () => me ? openAccount() : openAuth('entrar');
 
 /* ---------- autenticação ---------- */
+const SOC_ICON = {
+  google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.8l4-3z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1c.9-2.8 3.5-4.9 6.6-4.9z"/></svg>',
+  facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M13.4 21.9v-7.1h2.4l.4-2.8h-2.8v-1.8c0-.8.2-1.4 1.4-1.4h1.5V6.3c-.3 0-1.1-.1-2.2-.1-2.2 0-3.6 1.3-3.6 3.7V12H8.1v2.8h2.4v7.1z"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12 1.5a10.5 10.5 0 0 0-9 15.9L1.5 22.5l5.3-1.4A10.5 10.5 0 1 0 12 1.5z"/><path fill="#fff" d="M8.6 6.6c-.2-.5-.4-.5-.6-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.2 5 4.4 2.5 1 3 .8 3.5.7.5 0 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.4l-2-1c-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.2z"/></svg>'
+};
+// quais provedores estão ligados no painel do Supabase (Auth → Providers)
+let provCache = null;
+async function providers() {
+  if (provCache) return provCache;
+  try { const ext = (await (await fetch(SB_URL + '/auth/v1/settings', { headers: { apikey: SB_KEY } })).json()).external || {}; provCache = ext; }
+  catch (_) { return {}; }
+  return provCache;
+}
+// "(11) 91234-5678" -> "+5511912345678"; aceita +DDI para números de fora
+function toE164(raw) {
+  const t = String(raw || '').trim(), d = t.replace(/\D/g, '');
+  if (t.startsWith('+')) return d.length >= 10 && d.length <= 15 ? '+' + d : null;
+  if (d.length === 10 || d.length === 11) return '+55' + d;
+  if ((d.length === 12 || d.length === 13) && d.startsWith('55')) return '+' + d;
+  return null;
+}
+function fmtPhone(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  const m = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : (d ? '+' + d : '');
+}
+const meta = u => u?.user_metadata || {};
+const whoName = u => meta(u).display_name || meta(u).full_name || meta(u).name || '';
+const whoLabel = u => u?.email || fmtPhone(u?.phone) || whoName(u);
+
+function openWhats(mode, why, phone = '') {
+  sheet(`<h3>Continuar com WhatsApp</h3>
+  <p>Mandamos um código de 6 dígitos para o seu WhatsApp. Se ainda não tiver conta no Cruisin’, ela é criada na hora.</p>
+  <form id="wForm" class="fields" style="margin-bottom:12px" novalidate>
+    <input class="field" id="wPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Celular com DDD, ex.: (11) 91234-5678" aria-label="Celular com DDD" value="${esc(phone)}" required>
+    <p class="hint" id="aMsg" role="status" aria-live="polite" style="margin:0"></p>
+    <button class="btn" type="submit">Enviar código</button>
+  </form>
+  <button class="linkbtn" id="wBack" type="button">Voltar para outras opções</button>`);
+  const msg = $('#aMsg');
+  const say = (t, c = 'var(--high-text)') => { msg.style.color = c; msg.textContent = t; };
+  $('#wBack').onclick = () => openAuth(mode, why);
+  $('#wForm').onsubmit = async e => {
+    e.preventDefault();
+    const typed = $('#wPhone').value, e164 = toE164(typed);
+    if (!e164) return say(ERR('invalid phone'));
+    say('Enviando…', 'var(--muted)');
+    const { error } = await sb.auth.signInWithOtp({ phone: e164, options: { channel: 'whatsapp' } });
+    if (error) return say(ERR(error.message));
+    openCode(mode, why, e164, typed);
+  };
+}
+function openCode(mode, why, e164, typed) {
+  sheet(`<h3>Digite o código</h3>
+  <p>Enviamos pelo WhatsApp para ${esc(fmtPhone(e164))}. O código vale por alguns minutos.</p>
+  <form id="cForm" class="fields" style="margin-bottom:12px" novalidate>
+    <input class="field code" id="cCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="000000" aria-label="Código de 6 dígitos" required>
+    <p class="hint" id="aMsg" role="status" aria-live="polite" style="margin:0"></p>
+    <button class="btn" type="submit">Confirmar</button>
+  </form>
+  <div class="row2"><button class="linkbtn" id="cResend" type="button">Reenviar código</button><button class="linkbtn" id="cChange" type="button">Trocar número</button></div>`);
+  const msg = $('#aMsg');
+  const say = (t, c = 'var(--high-text)') => { msg.style.color = c; msg.textContent = t; };
+  $('#cChange').onclick = () => openWhats(mode, why, typed);
+  $('#cResend').onclick = async () => {
+    const { error } = await sb.auth.signInWithOtp({ phone: e164, options: { channel: 'whatsapp' } });
+    say(error ? ERR(error.message) : 'Mandamos outro código.', error ? 'var(--high-text)' : 'var(--ok-text)');
+  };
+  $('#cForm').onsubmit = async e => {
+    e.preventDefault();
+    const token = $('#cCode').value.replace(/\D/g, '');
+    if (token.length !== 6) return say('O código tem 6 dígitos.');
+    say('Conferindo…', 'var(--muted)');
+    const { error } = await sb.auth.verifyOtp({ phone: e164, token, type: 'sms' });
+    if (error) return say(ERR(error.message));
+    closeSheet();
+  };
+}
 function openAuth(mode, why, prefill = '') {
   const criar = mode === 'criar';
   sheet(`<h3>${criar ? 'Criar conta no Cruisin’' : 'Entrar no Cruisin’'}</h3>
@@ -44,7 +132,12 @@ function openAuth(mode, why, prefill = '') {
     <button role="tab" id="tabIn" aria-selected="${!criar}">Entrar</button>
     <button role="tab" id="tabUp" aria-selected="${criar}">Criar conta</button>
   </div>
-  <button class="btn ghost" id="aGoogle" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Continuar com Google</button>
+  <div class="social" role="group" aria-label="${criar ? 'Criar conta' : 'Entrar'} com redes sociais">
+    <button class="btn ghost" id="aGoogle" type="button">${SOC_ICON.google}<span>Continuar com Google</span></button>
+    <button class="btn ghost" id="aFacebook" type="button">${SOC_ICON.facebook}<span>Continuar com Facebook</span></button>
+    <button class="btn ghost" id="aWhats" type="button">${SOC_ICON.whatsapp}<span>Continuar com WhatsApp</span></button>
+  </div>
+  <p class="hint" style="margin:8px 0 0">${criar ? 'Com Google, Facebook ou WhatsApp a conta é criada na hora, sem senha.' : 'Primeira vez? Com Google, Facebook ou WhatsApp a conta é criada na hora.'}</p>
   <div class="or">ou com e-mail</div>
   <form id="authForm" class="fields" style="margin-bottom:12px" novalidate>
     ${criar ? '<input class="field" id="aName" placeholder="Seu nome" autocomplete="name" aria-label="Nome">' : ''}
@@ -54,21 +147,26 @@ function openAuth(mode, why, prefill = '') {
     <button class="btn" type="submit">${criar ? 'Criar conta' : 'Entrar'}</button>
   </form>`);
   const msg = $('#aMsg');
-  const say = (t, c = 'var(--high)', html = '') => { msg.style.color = c; msg.textContent = t; if (html) msg.insertAdjacentHTML('beforeend', ' ' + html); };
+  const say = (t, c = 'var(--high-text)', html = '') => { msg.style.color = c; msg.textContent = t; if (html) msg.insertAdjacentHTML('beforeend', ' ' + html); };
   $('#tabIn').onclick = () => openAuth('entrar', why, $('#aEmail').value.trim());
   $('#tabUp').onclick = () => openAuth('criar', why, $('#aEmail').value.trim());
   $('#aEye').onclick = () => { const p = $('#aPass'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('#aEye').textContent = show ? 'Ocultar' : 'Mostrar'; $('#aEye').setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha'); };
-  $('#aGoogle').onclick = async () => {
-    say('Abrindo o Google…', 'var(--muted)');
-    let on = false;
-    try { on = !!(await (await fetch(SB_URL + '/auth/v1/settings', { headers: { apikey: SB_KEY } })).json()).external?.google; } catch (_) {}
-    if (!on) return say(ERR('provider is not enabled'));
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+  const social = (provider, nome) => async () => {
+    say('Abrindo o ' + nome + '…', 'var(--muted)');
+    if (!(await providers())[provider]) return say(ERR(provider + ' provider is not enabled'));
+    const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin } });
     if (error) say(ERR(error.message));
+  };
+  $('#aGoogle').onclick = social('google', 'Google');
+  $('#aFacebook').onclick = social('facebook', 'Facebook');
+  $('#aWhats').onclick = async () => {
+    say('Aguarde…', 'var(--muted)');
+    if (!(await providers()).phone) return say(ERR('phone provider is not enabled'));
+    openWhats(mode, why);
   };
   const resend = email => async () => {
     const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin } });
-    say(error ? ERR(error.message) : 'Enviamos o link de novo para ' + email + '.', error ? 'var(--high)' : 'var(--ok)');
+    say(error ? ERR(error.message) : 'Enviamos o link de novo para ' + email + '.', error ? 'var(--high-text)' : 'var(--ok-text)');
   };
   $('#authForm').onsubmit = async e => {
     e.preventDefault();
@@ -82,14 +180,14 @@ function openAuth(mode, why, prefill = '') {
       : await sb.auth.signInWithPassword({ email, password });
     if (r.error) {
       const m = r.error.message;
-      if (!criar && m === 'Invalid login credentials') { say(ERR(m), 'var(--high)', '<button class="linkbtn" id="aToUp" type="button">Criar conta com este e-mail</button>'); $('#aToUp').onclick = () => openAuth('criar', why, email); return; }
-      if (!criar && m === 'Email not confirmed') { say(ERR(m), 'var(--high)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>'); $('#aResend').onclick = resend(email); return; }
-      if (criar && m === 'User already registered') { say(ERR(m), 'var(--high)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
+      if (!criar && m === 'Invalid login credentials') { say(ERR(m), 'var(--high-text)', '<button class="linkbtn" id="aToUp" type="button">Criar conta com este e-mail</button>'); $('#aToUp').onclick = () => openAuth('criar', why, email); return; }
+      if (!criar && m === 'Email not confirmed') { say(ERR(m), 'var(--high-text)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>'); $('#aResend').onclick = resend(email); return; }
+      if (criar && m === 'User already registered') { say(ERR(m), 'var(--high-text)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
       return say(ERR(m));
     }
     if (criar && !r.data.session) {
-      if (r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0) { say(ERR('User already registered'), 'var(--high)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
-      say('Conta criada. Enviamos um link de confirmação para ' + email + '. Abra o e-mail para ativar a conta.', 'var(--ok)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>');
+      if (r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0) { say(ERR('User already registered'), 'var(--high-text)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
+      say('Conta criada. Enviamos um link de confirmação para ' + email + '. Abra o e-mail para ativar a conta.', 'var(--ok-text)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>');
       $('#aResend').onclick = resend(email); return;
     }
     closeSheet();
@@ -97,7 +195,7 @@ function openAuth(mode, why, prefill = '') {
 }
 async function openAccount() {
   const { data: p } = await sb.from('profiles').select('display_name,motorcycle').eq('id', me.id).single();
-  sheet(`<h3>Minha conta</h3><p>${esc(me.email)}</p>
+  sheet(`<h3>Minha conta</h3><p>${esc(whoLabel(me))}</p>
   <form id="pForm" class="fields" style="margin-bottom:12px">
     <input class="field" id="pName" value="${esc(p?.display_name)}" placeholder="Seu nome" aria-label="Nome">
     <input class="field" id="pMoto" value="${esc(p?.motorcycle)}" placeholder="Sua moto (ex.: Tiger 900)" aria-label="Moto">
@@ -107,9 +205,14 @@ async function openAccount() {
   $('#logout').onclick = async () => { await sb.auth.signOut(); closeSheet(); };
 }
 sb.auth.onAuthStateChange((_ev, session) => { me = session?.user || null; onUser(); });
+{ // volta do Google/Facebook com erro (ex.: pessoa cancelou): mostra o motivo e limpa a URL
+  const q = new URLSearchParams(location.search + '&' + location.hash.replace(/^#/, ''));
+  const e = q.get('error_description') || q.get('error');
+  if (e) { history.replaceState(null, '', location.pathname); openAuth('entrar'); const m = $('#aMsg'); m.style.color = 'var(--high-text)'; m.textContent = ERR(e.replace(/\+/g, ' ')); }
+}
 
 async function onUser() {
-  acct.textContent = me ? (me.email[0] || 'C').toUpperCase() : 'Entrar';
+  acct.textContent = me ? ((me.email || whoName(me) || 'C')[0]).toUpperCase() : 'Entrar';
   acct.setAttribute('aria-label', me ? 'Minha conta' : 'Entrar');
   if (!me) { prefs = null; myRoutes = []; renderMyRoutes(); setHomeWork(); return; }
   const { data } = await sb.from('preferences').select('*').eq('user_id', me.id).single();
@@ -152,7 +255,7 @@ async function loadRoutes() {
 }
 function renderMyRoutes() {
   if (!me || !myRoutes.length) { myWrap.innerHTML = ''; return; }
-  myWrap.innerHTML = `<h2 class="label pad">Meus roteiros</h2>` + myRoutes.map(r => `<button class="row" data-saved="${r.id}"><span class="bubble" style="color:var(--accent)">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${esc(r.title)}</span><span class="s">${esc(r.origin)} → ${esc(r.destination)}</span></span>${svg('chev', 'ic end')}</button>`).join('');
+  myWrap.innerHTML = `<h2 class="label pad">Meus roteiros</h2>` + myRoutes.map(r => `<button class="row" data-saved="${r.id}"><span class="bubble" style="color:var(--accent-text)">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${esc(r.title)}</span><span class="s">${esc(r.origin)} → ${esc(r.destination)}</span></span>${svg('chev', 'ic end')}</button>`).join('');
 }
 myWrap.addEventListener('click', e => {
   const b = e.target.closest('[data-saved]'); if (!b) return;
@@ -218,7 +321,7 @@ async function openConvoys() {
   <p class="hint" id="cvMsg"></p>`);
   $('#sheet').querySelectorAll('[data-convoy]').forEach(b => b.onclick = () => openChat(b.dataset.convoy));
   $('#cvNew').onsubmit = async e => { e.preventDefault(); const name = $('#cvName').value.trim(); if (!name) return; const { data, error } = await sb.from('convoys').insert({ owner_id: me.id, name }).select().single(); if (error) { $('#cvMsg').textContent = error.message; return; } openChat(data.id); };
-  $('#cvJoin').onsubmit = async e => { e.preventDefault(); const { data, error } = await sb.rpc('join_convoy', { code: $('#cvCode').value.trim() }); if (error) { $('#cvMsg').style.color = 'var(--high)'; $('#cvMsg').textContent = error.message; return; } openChat(data); };
+  $('#cvJoin').onsubmit = async e => { e.preventDefault(); const { data, error } = await sb.rpc('join_convoy', { code: $('#cvCode').value.trim() }); if (error) { $('#cvMsg').style.color = 'var(--high-text)'; $('#cvMsg').textContent = error.message; return; } openChat(data); };
 }
 async function openChat(cid) {
   const [{ data: c }, { data: msgs }, { data: members }] = await Promise.all([
