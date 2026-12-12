@@ -8,7 +8,7 @@ Direção de design **A — "Para onde primeiro"**: destino no topo, Casa/Trabal
 A previsão vem do **Open-Meteo** (sem chave, até 16 dias), consultada no navegador para as coordenadas de cada ponto da rota e cruzada com o horário em que a moto passa ali. Se a API falhar, o app mostra a previsão de exemplo (simulada) com um aviso.
 
 ## Estrutura
-- `web/index.html`: marcação, CSS e JS principal (previsão Open-Meteo com cache de 30 min e simulação de reserva, telas home/busca/resultado, folhas, estados).
+- `web/index.html`: marcação, CSS base e JS principal (previsão Open-Meteo com cache de 30 min e simulação de reserva, telas home/busca/resultado, folhas, estados).
 - `web/app.js`: camada de dados Supabase (login, preferências, roteiros, rotas clássicas, contatos SOS, comboio com chat em tempo real).
 - `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia o app.js). É o `dist/` que vai para a Vercel.
 - `qa/run.js` + `qa/mock-supabase.js`: 28 testes Playwright com Supabase e Open-Meteo simulados e checagem axe. Por padrão a API de clima é bloqueada nos testes, então eles usam a previsão de exemplo, que é determinística.
@@ -36,8 +36,17 @@ npm run serve      # serve dist/ em http://localhost:4173
 - **Figma:** arquivo "Cruisin’ — Redesign" (key `wanuAubvej7y1ZCghujVWi`), time "A equipe de Mario Kodato". Páginas Fundamentos (25 variáveis, 10 estilos de texto), Componentes, Telas (8).
 - **Obsidian:** cofre Locke, `UX-UI/Cruisin.md` (histórico) e `UX-UI/Cruisin-memory.md`.
 
-## Design tokens
-bg #0B0D10 · surface #14171C · surface-2 #1C2027 · line #262B33 · text #F2F3F5 · muted #98A1AD · faint #858E9A · accent #FF9F1C · accent-ink #1B1102 · ok #34D399 · warn #FACC15 · high #FB923C · crit #F04444 · sos #DC2626. Títulos Archivo, texto Inter.
+## Design system: KoDS
+O visual vem do **KoDS** (Koda Design System), artefato "KoDS" na conta claude.ai do Kodato (slug `44048f45-170a-4379-af58-74eb67b2ee37`, arquivo `project/tokens.json`). Regra do projeto: **sempre que o KoDS for atualizado, o Cruisin’ é atualizado também.**
+- `kods/tokens.json`: cópia dos tokens; `kods/source.json`: versão do artefato e sha256 da cópia.
+- `scripts/kods.mjs` (`npm run kods`, roda sozinho no build) gera `web/kods.css` com variáveis `--kods-*`, tema claro e escuro (segue o sistema; `data-theme` no `<html>` força um deles).
+- `web/theme.css`: liga os nomes antigos do app (`--bg`, `--text`, `--accent`…) aos tokens KoDS e ajusta componentes às regras do KoDS. Não escreva cor solta: use `var(--kods-*)`.
+- O build embute `kods.css` e `theme.css` no `dist/index.html`.
+- Cor de texto de estado usa as variantes `-text` (`--ok-text`, `--warn-text`, `--high-text`, `--crit-text`, `--accent-text`); a cor cheia é só para preenchimento, ponto e borda.
+- O 4º nível de risco ("alto") não existe no KoDS: `--high` é misturado de `warning` e `danger`.
+- Público: Public Sans na interface, Bodoni Moda só nos títulos editoriais (`.disp`). A voz e os logotipos do Good Casting que estão no KoDS não valem para o Cruisin’.
+
+**Atualizar a partir do KoDS:** ler o artefato (`list_files` e `read_file` de `project/tokens.json` e `project/README.md`); se a versão ou o sha256 mudou em relação a `kods/source.json`, gravar o novo `kods/tokens.json`, atualizar `kods/source.json`, rodar `npm test` (28/28), revisar `web/theme.css` se o README trouxer regra nova, e abrir PR. Uma rotina agendada faz essa checagem todo dia.
 
 ## Regras de segurança
 - Nunca gravar a chave `service_role` do Supabase nem qualquer segredo em arquivos do repositório.

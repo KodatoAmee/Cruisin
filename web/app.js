@@ -25,7 +25,7 @@ authCss.textContent = `.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;p
 .or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .pw{position:relative}.pw .field{padding-right:72px}
 .pw button{position:absolute;right:8px;top:8px;height:36px;padding:0 10px;border-radius:10px;font:600 13px var(--f-body);color:var(--muted)}
-.linkbtn{color:var(--accent);font:600 13px var(--f-body);text-decoration:underline;text-underline-offset:2px}`;
+.linkbtn{color:var(--accent-text);font:600 13px var(--f-body);text-decoration:underline;text-underline-offset:2px}`;
 document.head.append(authCss);
 
 /* ---------- topo: botão de conta ---------- */
@@ -54,7 +54,7 @@ function openAuth(mode, why, prefill = '') {
     <button class="btn" type="submit">${criar ? 'Criar conta' : 'Entrar'}</button>
   </form>`);
   const msg = $('#aMsg');
-  const say = (t, c = 'var(--high)', html = '') => { msg.style.color = c; msg.textContent = t; if (html) msg.insertAdjacentHTML('beforeend', ' ' + html); };
+  const say = (t, c = 'var(--high-text)', html = '') => { msg.style.color = c; msg.textContent = t; if (html) msg.insertAdjacentHTML('beforeend', ' ' + html); };
   $('#tabIn').onclick = () => openAuth('entrar', why, $('#aEmail').value.trim());
   $('#tabUp').onclick = () => openAuth('criar', why, $('#aEmail').value.trim());
   $('#aEye').onclick = () => { const p = $('#aPass'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('#aEye').textContent = show ? 'Ocultar' : 'Mostrar'; $('#aEye').setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha'); };
@@ -68,7 +68,7 @@ function openAuth(mode, why, prefill = '') {
   };
   const resend = email => async () => {
     const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin } });
-    say(error ? ERR(error.message) : 'Enviamos o link de novo para ' + email + '.', error ? 'var(--high)' : 'var(--ok)');
+    say(error ? ERR(error.message) : 'Enviamos o link de novo para ' + email + '.', error ? 'var(--high-text)' : 'var(--ok-text)');
   };
   $('#authForm').onsubmit = async e => {
     e.preventDefault();
@@ -82,14 +82,14 @@ function openAuth(mode, why, prefill = '') {
       : await sb.auth.signInWithPassword({ email, password });
     if (r.error) {
       const m = r.error.message;
-      if (!criar && m === 'Invalid login credentials') { say(ERR(m), 'var(--high)', '<button class="linkbtn" id="aToUp" type="button">Criar conta com este e-mail</button>'); $('#aToUp').onclick = () => openAuth('criar', why, email); return; }
-      if (!criar && m === 'Email not confirmed') { say(ERR(m), 'var(--high)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>'); $('#aResend').onclick = resend(email); return; }
-      if (criar && m === 'User already registered') { say(ERR(m), 'var(--high)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
+      if (!criar && m === 'Invalid login credentials') { say(ERR(m), 'var(--high-text)', '<button class="linkbtn" id="aToUp" type="button">Criar conta com este e-mail</button>'); $('#aToUp').onclick = () => openAuth('criar', why, email); return; }
+      if (!criar && m === 'Email not confirmed') { say(ERR(m), 'var(--high-text)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>'); $('#aResend').onclick = resend(email); return; }
+      if (criar && m === 'User already registered') { say(ERR(m), 'var(--high-text)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
       return say(ERR(m));
     }
     if (criar && !r.data.session) {
-      if (r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0) { say(ERR('User already registered'), 'var(--high)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
-      say('Conta criada. Enviamos um link de confirmação para ' + email + '. Abra o e-mail para ativar a conta.', 'var(--ok)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>');
+      if (r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0) { say(ERR('User already registered'), 'var(--high-text)', '<button class="linkbtn" id="aToIn" type="button">Entrar</button>'); $('#aToIn').onclick = () => openAuth('entrar', why, email); return; }
+      say('Conta criada. Enviamos um link de confirmação para ' + email + '. Abra o e-mail para ativar a conta.', 'var(--ok-text)', '<button class="linkbtn" id="aResend" type="button">Reenviar link</button>');
       $('#aResend').onclick = resend(email); return;
     }
     closeSheet();
@@ -152,7 +152,7 @@ async function loadRoutes() {
 }
 function renderMyRoutes() {
   if (!me || !myRoutes.length) { myWrap.innerHTML = ''; return; }
-  myWrap.innerHTML = `<h2 class="label pad">Meus roteiros</h2>` + myRoutes.map(r => `<button class="row" data-saved="${r.id}"><span class="bubble" style="color:var(--accent)">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${esc(r.title)}</span><span class="s">${esc(r.origin)} → ${esc(r.destination)}</span></span>${svg('chev', 'ic end')}</button>`).join('');
+  myWrap.innerHTML = `<h2 class="label pad">Meus roteiros</h2>` + myRoutes.map(r => `<button class="row" data-saved="${r.id}"><span class="bubble" style="color:var(--accent-text)">${svg('route')}</span><span style="min-width:0"><span class="t" style="display:block">${esc(r.title)}</span><span class="s">${esc(r.origin)} → ${esc(r.destination)}</span></span>${svg('chev', 'ic end')}</button>`).join('');
 }
 myWrap.addEventListener('click', e => {
   const b = e.target.closest('[data-saved]'); if (!b) return;
@@ -215,7 +215,7 @@ async function openConvoys() {
   <p class="hint" id="cvMsg"></p>`);
   $('#sheet').querySelectorAll('[data-convoy]').forEach(b => b.onclick = () => openChat(b.dataset.convoy));
   $('#cvNew').onsubmit = async e => { e.preventDefault(); const name = $('#cvName').value.trim(); if (!name) return; const { data, error } = await sb.from('convoys').insert({ owner_id: me.id, name }).select().single(); if (error) { $('#cvMsg').textContent = error.message; return; } openChat(data.id); };
-  $('#cvJoin').onsubmit = async e => { e.preventDefault(); const { data, error } = await sb.rpc('join_convoy', { code: $('#cvCode').value.trim() }); if (error) { $('#cvMsg').style.color = 'var(--high)'; $('#cvMsg').textContent = error.message; return; } openChat(data); };
+  $('#cvJoin').onsubmit = async e => { e.preventDefault(); const { data, error } = await sb.rpc('join_convoy', { code: $('#cvCode').value.trim() }); if (error) { $('#cvMsg').style.color = 'var(--high-text)'; $('#cvMsg').textContent = error.message; return; } openChat(data); };
 }
 async function openChat(cid) {
   const [{ data: c }, { data: msgs }, { data: members }] = await Promise.all([
