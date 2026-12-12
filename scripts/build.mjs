@@ -13,6 +13,6 @@ for (const f of ['kods.css', 'theme.css']) {
 const out = await minify(src, { collapseWhitespace: true, removeComments: true, minifyCSS: true, minifyJS: true });
 await mkdir('dist', { recursive: true });
 await writeFile('dist/index.html', out);
-const JS = ['app.js', 'garage-core.js', 'garage.js'];
+const JS = ['app.js', 'garage-core.js', 'garage.js', 'rides.js'];
 for (const f of JS) await copyFile('web/' + f, 'dist/' + f);
 console.log(`dist/index.html ${out.length} bytes · (com KoDS embutido) · ${JS.join(', ')} copiados`);

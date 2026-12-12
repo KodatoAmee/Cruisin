@@ -83,3 +83,26 @@ test('exportação CSV escapa vírgulas e aspas', () => {
   const csv = G.toCsv([{ data: '2024-01-01', tipo: 'despesa', observacao: 'disse "oi", tchau' }]);
   assert.ok(csv.split('\n')[1].includes('"disse ""oi"", tchau"'));
 });
+
+test('rolê: distância, tempo em movimento, paradas e filtro de ruído', () => {
+  const t0 = Date.parse('2026-12-01T08:00:00Z');
+  const at = s => new Date(t0 + s * 1000).toISOString();
+  // ~1,11 km por 0,01° de latitude; 60 km/h = 1 km por minuto
+  const pts = [
+    { lat: -23.00, lng: -46.00, recorded_at: at(0) },
+    { lat: -23.01, lng: -46.00, recorded_at: at(66) },
+    { lat: -23.02, lng: -46.00, recorded_at: at(132) },
+    { lat: -23.02, lng: -46.00, recorded_at: at(300) },   // parado 2m48s
+    { lat: -23.03, lng: -46.00, recorded_at: at(366) }
+  ];
+  const s = G.trackStats(pts);
+  assert.ok(Math.abs(s.distance_km - 3.34) < 0.02, 'distância ' + s.distance_km);
+  assert.equal(s.stops, 1); assert.equal(s.duration_s, 366); assert.equal(s.moving_s, 198);
+  assert.ok(s.avg_kmh > 55 && s.avg_kmh < 65);
+  assert.equal(G.acceptPoint(pts[0], { lat: -23.0, lng: -46.0, recorded_at: at(5), accuracy: 120 }), false, 'imprecisa');
+  assert.equal(G.acceptPoint(pts[0], { lat: -23.00002, lng: -46.0, recorded_at: at(5) }), false, 'tremida');
+  assert.equal(G.acceptPoint(pts[0], { lat: -24.0, lng: -46.0, recorded_at: at(5) }), false, 'salto');
+  assert.equal(G.acceptPoint(pts[0], pts[1]), true);
+  assert.ok(G.trackPath(pts).startsWith('M'));
+  assert.equal(G.duration(3720), '1h02');
+});

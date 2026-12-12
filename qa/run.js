@@ -377,6 +377,75 @@ const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'p
     expect(body.includes('odometro_km') && body.includes('Abastecimento'), 'CSV sem cabeçalho ou registro');
   }, b);
 
+  /* ---------- rolês, checklist e integrações ---------- */
+  const gps = async p => { await p.context().grantPermissions(['geolocation']); await p.context().setGeolocation({ latitude: -23.0, longitude: -46.0, accuracy: 10 }); };
+  const feed = (p, pts) => p.evaluate(pts => { const t0 = Date.now(); pts.forEach(([lat, s]) => window.__rides.onPos({ coords: { latitude: lat, longitude: -46.0, accuracy: 8, speed: null }, timestamp: t0 + s * 1000 })); }, pts);
+  const ROUTE = [[-23.00, 1], [-23.01, 67], [-23.02, 133], [-23.03, 199]]; // ~3,3 km a 60 km/h
+
+  await test('T30', 'Checklist pré-viagem: exige marcar tudo, anota o que precisa de atenção e guarda o resultado', async p => {
+    await garage(p); await p.click('[data-tab="trips"]'); await p.click('#tCheck');
+    await p.click('#ckSave');
+    expect((await txt(p, '#fMsg')).includes('Faltam 10'), 'deixou salvar sem marcar');
+    const n = await p.locator('.ck').count();
+    for (let i = 0; i < n; i++) await p.click(`.ck[data-i="${i}"] [data-v="${i === 0 ? 0 : 1}"]`);
+    await p.fill('.ck[data-i="0"] input', 'traseiro com 28 psi');
+    await p.click('#ckSave'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    expect((await txt(p, '#gBody')).includes('9 de 10 OK'), 'resumo do último checklist ausente');
+    const run = await p.evaluate(() => window.__db.checklist_runs[0].results[0]);
+    expect(run.ok === false && run.note === 'traseiro com 28 psi', 'nota do item com atenção não salva');
+  }, b);
+
+  await test('T31', 'Rolê com GPS: grava trajeto, distância e tempo; abastecimento no rolê entra no custo da viagem', async p => {
+    await gps(p); await garage(p); await p.click('[data-tab="trips"]'); await p.click('#tStart');
+    await p.uncheck('#tCk'); await p.fill('#tTitle', 'Serra de sábado'); await p.click('#tGo');
+    await p.waitForSelector('#rideBar:not([hidden])');
+    await feed(p, ROUTE);
+    expect((await txt(p, '#rideInfo')).includes('3,3 km'), 'barra não mostra a distância: ' + await txt(p, '#rideInfo'));
+    await fuel(p, { when: '2026-11-01T08:00', odo: 1003, price: '6', tot: '30' });
+    expect(await p.evaluate(() => window.__db.entries[0].trip_id === window.__rides.rec.trip.id), 'abastecimento sem vínculo com o rolê');
+    await p.click('#rideStop'); await p.click('#tEnd'); await p.waitForSelector('#sheet', { state: 'hidden' });
+    expect(await p.isHidden('#rideBar'), 'barra de gravação continua');
+    await p.click('[data-tab="trips"]'); await p.waitForSelector('#gBody [data-trip]');
+    const row = await txt(p, '#gBody [data-trip]');
+    expect(row.includes('Serra de sábado') && row.includes('3,3 km') && row.includes('R$ 30,00'), 'lista do rolê incompleta: ' + row);
+    expect(await p.evaluate(() => window.__db.trip_points.length) === 4, 'pontos não foram gravados');
+    await p.click('#gBody [data-trip]'); await p.waitForSelector('#sheet svg path', { state: 'attached' });
+    expect((await txt(p, '#sheet')).includes('Custos do rolê'), 'detalhe sem custos');
+  }, b);
+
+  await test('T32', 'Rota da previsão vira rolê com o roteiro já ligado', async p => {
+    await gps(p); await garage(p); await p.click('#v-garage [data-home]');
+    await openRoute(p); await p.click('#rideRoute'); await p.waitForSelector('#tRoute');
+    expect((await p.inputValue('#tTitle')) === 'Serra do Rio do Rastro', 'nome não veio da rota');
+    const sel = await p.inputValue('#tRoute');
+    expect(sel && await p.evaluate(id => window.__db.routes.some(r => r.id === id), sel), 'roteiro não foi salvo e ligado');
+    await p.uncheck('#tCk'); await p.click('#tGo'); await p.waitForSelector('#rideBar:not([hidden])');
+    expect(await p.evaluate(sel => window.__db.trips[0].route_id === sel, sel), 'rolê sem route_id');
+  }, b);
+
+  await test('T33', 'Comboio: começar rolê com o grupo compartilha a posição', async p => {
+    await gps(p); await garage(p); await p.click('#v-garage [data-home]');
+    await p.click('#tools [data-tooli="2"]'); await p.fill('#cvName', 'Serra'); await p.click('#cvNew button');
+    await p.waitForSelector('#cvRide');
+    expect((await txt(p, '#sheet')).includes('Ninguém compartilhando'), 'sem estado vazio do mapa do grupo');
+    await p.click('#cvRide'); await p.waitForSelector('#tConvoy');
+    expect((await p.inputValue('#tConvoy')) !== '', 'comboio não veio selecionado');
+    await p.uncheck('#tCk'); await p.click('#tGo'); await p.waitForSelector('#rideBar:not([hidden])');
+    await feed(p, ROUTE); await p.evaluate(() => window.__rides.sharePos());
+    const m = await p.evaluate(() => window.__db.convoy_members[0]);
+    expect(m.last_lat === -23.03 && m.last_seen_at, 'posição não foi compartilhada');
+  }, b);
+
+  for (const [id, label, prep] of [['T17g', 'garagem: rolês', async p => { await garage(p); await p.click('[data-tab="trips"]'); await p.waitForSelector('#tStart'); }],
+    ['T17h', 'checklist pré-viagem', async p => { await garage(p); await p.click('[data-tab="trips"]'); await p.click('#tCheck'); }]]) {
+    await test(id, `Acessibilidade (axe, sérias e críticas): ${label}`, async p => {
+      await prep(p);
+      await p.addScriptTag({ content: AXE });
+      const r = await p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`));
+      expect(!r.length, r.join(' | '));
+    }, b);
+  }
+
   for (const [id, label, prep] of [['T17d', 'garagem: histórico', async p => { await garage(p); await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' }); }],
     ['T17e', 'garagem: painel', async p => { await garage(p); await fuel(p, { when: '2026-11-01T08:00', odo: 1000, price: '6', tot: '60' }); await p.click('[data-tab="dash"]'); }],
     ['T17f', 'garagem: abastecimento com alerta', async p => { await garage(p); await p.click('[data-add="fuel"]'); await p.fill('#fOdo', '1'); await p.fill('#fPrice', '6'); await p.fill('#fTot', '2000'); await p.click('#fSave'); }]]) {

@@ -217,6 +217,51 @@
   // Teto do gráfico: barras acima de 3× a mediana mensal são cortadas com marcador.
   function chartCap(values) { const m = median(values.filter(v => v > 0)); if (!m) return Math.max(0, ...values); const max = Math.max(...values); return max > m * 3 ? m * 3 : max; }
 
+
+  /* ---------- rolês (GPS) ---------- */
+  const R = 6371.0088;
+  function haversine(a, b) {
+    const r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  // Aceita um ponto novo? Descarta leitura imprecisa e tremida parada no lugar.
+  function acceptPoint(last, p, { maxAccuracy = 50, minMeters = 10 } = {}) {
+    if (p.accuracy != null && p.accuracy > maxAccuracy) return false;
+    if (!last) return true;
+    const km = haversine(last, p), dt = (time(p.recorded_at) - time(last.recorded_at)) / 1000;
+    if (dt <= 0) return false; // leitura atrasada ou repetida
+    if (km / (dt / 3600) > 250) return false; // salto impossível de moto
+    return km * 1000 >= minMeters || dt >= 120;
+  }
+  // Distância, tempo em movimento, velocidades e paradas (>= 2 min abaixo de 3 km/h).
+  function trackStats(points) {
+    const pts = [...points].sort((a, b) => time(a.recorded_at) - time(b.recorded_at));
+    let dist = 0, moving = 0, max = 0, stops = 0, still = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const km = haversine(pts[i - 1], pts[i]), dt = (time(pts[i].recorded_at) - time(pts[i - 1].recorded_at)) / 1000;
+      if (dt <= 0) continue;
+      const v = pts[i].speed_kmh != null ? pts[i].speed_kmh : km / (dt / 3600);
+      dist += km;
+      if (v >= 3) { moving += dt; if (still >= 120) stops++; still = 0; max = Math.max(max, v); } else still += dt;
+    }
+    if (still >= 120) stops++;
+    const duration = pts.length > 1 ? (time(pts[pts.length - 1].recorded_at) - time(pts[0].recorded_at)) / 1000 : 0;
+    return { distance_km: round(dist, 2), duration_s: Math.round(duration), moving_s: Math.round(moving), max_kmh: round(max, 1), avg_kmh: moving ? round(dist / (moving / 3600), 1) : null, stops };
+  }
+  // Caminho SVG do trajeto, mantendo a proporção (lng encolhe com a latitude).
+  function trackPath(points, w = 300, h = 160, pad = 10) {
+    if (points.length < 2) return '';
+    const k = Math.cos(points[0].lat * Math.PI / 180);
+    const xs = points.map(p => p.lng * k), ys = points.map(p => p.lat);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const sc = Math.min((w - 2 * pad) / ((maxX - minX) || 1e-9), (h - 2 * pad) / ((maxY - minY) || 1e-9));
+    const ox = (w - (maxX - minX) * sc) / 2, oy = (h - (maxY - minY) * sc) / 2;
+    return points.map((p, i) => (i ? 'L' : 'M') + (ox + (xs[i] - minX) * sc).toFixed(1) + ' ' + (h - oy - (ys[i] - minY) * sc).toFixed(1)).join('');
+  }
+  const duration = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`; };
+  const CHECKLIST = ['Pneus: calibragem e desgaste', 'Corrente: folga e lubrificação', 'Óleo: nível no visor', 'Freios: pastilhas e fluido', 'Luzes, setas e buzina', 'Retrovisores, manetes e cabos', 'Documentos (CNH e CRLV)', 'Capacete, luvas e jaqueta', 'Ferramentas, celular e carregador', 'Combustível para o primeiro trecho'];
+
   /* ---------- CSV ---------- */
   function parseCsvLine(line, sep = ',') {
     const out = []; let cur = '', q = false;
@@ -288,6 +333,6 @@
     return [cols.join(','), ...rows.map(r => cols.map(c => q(r[c])).join(','))].join('\n');
   }
 
-  const api = { monthKey, num, round, median, fmt, money, fillTriple, segments, validKmpl, hasError, validateFuel, validateGeneric, validateAll, estimateOdometer, currentOdometer, reminderStatus, nextDue, PLAN, stats, chartCap, parseCsvLine, parseVehicleCsv, toCsv };
+  const api = { haversine, acceptPoint, trackStats, trackPath, duration, CHECKLIST, monthKey, num, round, median, fmt, money, fillTriple, segments, validKmpl, hasError, validateFuel, validateGeneric, validateAll, estimateOdometer, currentOdometer, reminderStatus, nextDue, PLAN, stats, chartCap, parseCsvLine, parseVehicleCsv, toCsv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.GarageCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
