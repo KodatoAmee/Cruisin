@@ -14,4 +14,6 @@ npm test        # build + 28 testes
 npm run serve   # http://localhost:4173
 ```
 
+Na nuvem do Claude Code não precisa rodar `npx playwright install`: os testes usam o Chromium que já vem instalado (`/opt/pw-browsers`) ou o caminho em `CHROMIUM_PATH`. O supabase-js fica em `web/vendor/`, então o app abre mesmo sem acesso a CDN; se o Supabase estiver pausado ou bloqueado, o app funciona com as previsões simuladas e só o login/dados salvos ficam indisponíveis.
+
 Contexto completo, IDs dos serviços e pendências: `CLAUDE.md`.

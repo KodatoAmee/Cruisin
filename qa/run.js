@@ -29,6 +29,13 @@ async function test(id, name, fn, b) {
   catch (e) { results.push({ id, name, ok: false, err: String(e.message || e).split('\n')[0] }); if (p) await p.screenshot({ path: path.join(shots, id + '.png') }).catch(() => {}); }
   finally { if (p) await p.context().close(); }
 }
+// Usa o navegador baixado pelo Playwright; se ele não existir (ex.: nuvem do Claude Code, que já
+// traz um Chromium em /opt/pw-browsers), cai para CHROMIUM_PATH ou para esse Chromium pré-instalado.
+function launchOptions() {
+  if (fs.existsSync(chromium.executablePath())) return {};
+  const alt = [process.env.CHROMIUM_PATH, '/opt/pw-browsers/chromium'].find(x => x && fs.existsSync(x));
+  return alt ? { executablePath: alt } : {};
+}
 // resposta falsa do Open-Meteo: 16 dias de horas para cada coordenada pedida, com os valores passados
 const wxMock = (v = {}) => async r => {
   const u = new URL(r.request().url()); const n = u.searchParams.get('latitude').split(',').length;
@@ -43,7 +50,7 @@ const openRoute = async (p, k = 'rastro') => { await p.click(`#classics [data-ro
 const login = async p => { await p.click('#acctBtn'); await p.fill('#aEmail', 'piloto@teste.local'); await p.fill('#aPass', 'teste123'); await p.click('#authForm button[type=submit]'); await p.waitForFunction(() => document.querySelector('#acctBtn').textContent === 'P'); };
 
 (async () => {
-  const b = await chromium.launch(require('fs').existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const b = await chromium.launch(launchOptions());
 
   await test('T01', 'Home carrega marca, 4 rotas clássicas e 6 ferramentas', async p => {
     expect((await txt(p, '.brand')).includes('Cruisin’'), 'marca ausente');

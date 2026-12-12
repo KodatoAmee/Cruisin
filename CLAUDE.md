@@ -9,6 +9,7 @@ A previsão vem do **Open-Meteo** (sem chave, até 16 dias), consultada no naveg
 
 ## Estrutura
 - `web/index.html`: marcação, CSS base e JS principal (previsão Open-Meteo com cache de 30 min e simulação de reserva, telas home/busca/resultado, folhas, estados).
+- `web/vendor/`: supabase-js 2.45.4 (UMD) servido localmente, sem CDN.
 - `web/app.js`: camada de dados Supabase (login, preferências, roteiros, rotas clássicas, contatos SOS, comboio com chat em tempo real).
 - `scripts/build.mjs`: gera `dist/` (minifica o index.html e copia o app.js). É o `dist/` que vai para a Vercel.
 - `qa/run.js` + `qa/mock-supabase.js`: 31 testes Playwright com Supabase e Open-Meteo simulados e checagem axe. Por padrão a API de clima é bloqueada nos testes, então eles usam a previsão de exemplo, que é determinística.
