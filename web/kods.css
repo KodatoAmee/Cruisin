@@ -1,4 +1,4 @@
-/* Gerado por scripts/kods.mjs a partir do KoDS (Koda Design System), versão do artefato 1796853919-bc47. Não edite à mão. */
+/* Gerado por scripts/kods.mjs a partir do KoDS (Koda Design System), versão do artefato 1797190716-3f03. Não edite à mão. */
 :root{
   --kods-roadmap-track-done:var(--kods-brand);
   --kods-roadmap-track-todo:var(--kods-line-field);
@@ -29,6 +29,8 @@
   --kods-font-display:"Bodoni Moda", Georgia, "Times New Roman", serif;
   --kods-type-display:400 28px/34px var(--kods-font-display);
   --kods-type-heading:400 20px/28px var(--kods-font-display);
+  --kods-type-display-xl:400 60px/64px var(--kods-font-display);
+  --kods-type-display-l:400 40px/46px var(--kods-font-display);
   --kods-type-title:600 18px/24px var(--kods-font-sans);
   --kods-type-title-s:600 16px/24px var(--kods-font-sans);
   --kods-type-action:500 15px/20px var(--kods-font-sans);
@@ -36,6 +38,8 @@
   --kods-type-label:400 13px/18px var(--kods-font-sans);
   --kods-type-label-s:400 12px/16px var(--kods-font-sans);
   --kods-type-caption:400 10px/14px var(--kods-font-sans);
+  --kods-type-stat:400 56px/60px var(--kods-font-sans);
+  --kods-type-eyebrow:500 13px/18px var(--kods-font-sans);
   --kods-space-1:4px;
   --kods-space-2:8px;
   --kods-space-3:12px;
@@ -67,6 +71,9 @@
   --kods-size-roadmap-progress:8px;
   --kods-size-roadmap-stop-min:140px;
   --kods-size-roadmap-board-min:980px;
+  --kods-size-nav:72px;
+  --kods-size-arrow-badge:28px;
+  --kods-size-progress:2px;
   --kods-z-raised:1;
   --kods-z-sticky:10;
   --kods-z-overlay:1200;
@@ -105,6 +112,8 @@
   --kods-overlay:rgba(0, 0, 0, 0.5);
   --kods-gradient-from:#ffffff;
   --kods-gradient-to:#9b9b9b;
+  --kods-on-media:#ffffff;
+  --kods-media-scrim:rgba(0, 0, 0, 0.55);
   --kods-shadow-card:0 2px 8px rgba(0, 0, 0, 0.1);
   --kods-shadow-overlay:0 8px 24px rgba(0, 0, 0, 0.16);
   color-scheme:light;
@@ -145,6 +154,8 @@
   --kods-overlay:rgba(255, 255, 255, 0.42);
   --kods-gradient-from:#000000;
   --kods-gradient-to:#545454;
+  --kods-on-media:#ffffff;
+  --kods-media-scrim:rgba(0, 0, 0, 0.55);
   --kods-shadow-card:0 0 0 1px #6b6b6b;
   --kods-shadow-overlay:0 0 0 1px #6b6b6b;
   color-scheme:dark;
@@ -186,6 +197,8 @@
   --kods-overlay:rgba(255, 255, 255, 0.42);
   --kods-gradient-from:#000000;
   --kods-gradient-to:#545454;
+  --kods-on-media:#ffffff;
+  --kods-media-scrim:rgba(0, 0, 0, 0.55);
   --kods-shadow-card:0 0 0 1px #6b6b6b;
   --kods-shadow-overlay:0 0 0 1px #6b6b6b;
   color-scheme:dark;
